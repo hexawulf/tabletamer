@@ -10,6 +10,17 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Majors that need a planned migration, not a bump: TypeScript 6/7, Vite 8,
+      # eslint-plugin-react-hooks 6+ (new rules), jest-dom 8.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-plugin-react-hooks
+        update-types: [version-update:semver-major]
+      - dependency-name: "@testing-library/jest-dom"
+        update-types: [version-update:semver-major]
 
   # Keeps the SHA-pinned actions in .github/workflows current.
   - package-ecosystem: github-actions
