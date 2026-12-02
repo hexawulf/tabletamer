@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Dev only: `vitest` and `@vitest/coverage-v8` 2.1.9 → 4.1.12. This removes the vulnerable `tinypool` (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr), `vitest` (GHSA-5xrq-8626-4rwp) and the old `vite` that vitest 2 brought in (GHSA-587h-7wmj-h5pm). `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m). `npm audit`: 0 vulnerabilities. The production bundle is unchanged.
+
+### Changed
+
+- Dependabot ignores major updates of `typescript`, `vite`, `eslint-plugin-react-hooks` and `@testing-library/jest-dom`. Each is a planned migration, not a routine bump.
+
 ## [1.3.1] - 2026-11-24
 
 Canonical teal UI refresh and repository audit cleanup.
