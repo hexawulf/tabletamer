@@ -40,14 +40,24 @@ export function AboutModal({ onClose }: AboutModalProps) {
               </h2>
               <p className="text-xs text-muted-foreground">Released: November 2026</p>
             </div>
-            <a
-              href="https://github.com/hexawulf/tabletamer"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              GitHub Repository
-            </a>
+            <div className="flex items-center gap-3">
+              <a
+                href={`https://github.com/hexawulf/tabletamer/releases/tag/v${__APP_VERSION__}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+              >
+                Release notes
+              </a>
+              <a
+                href="https://github.com/hexawulf/tabletamer"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+              >
+                GitHub Repository
+              </a>
+            </div>
           </div>
 
           <p className="text-muted-foreground leading-relaxed">
