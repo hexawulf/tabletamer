@@ -60,11 +60,11 @@ export function AboutModal({ onClose }: AboutModalProps) {
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 list-disc pl-5 text-muted-foreground">
               <li>Drag-and-drop CSV upload</li>
               <li>Type-aware, stable sorting</li>
-              <li>Cross-column search &amp; pagination</li>
+              <li>Cross-column search, per-column filters &amp; pagination</li>
+              <li>Column summary &amp; duplicate removal</li>
               <li>Column visibility &amp; resizing</li>
               <li>Inline editing &amp; case transforms</li>
               <li>Formula-safe CSV &amp; JSON export</li>
-              <li>No silent value coercion</li>
               <li>Light &amp; dark themes + shortcuts</li>
             </ul>
           </div>

@@ -2,9 +2,20 @@ import { createContext, useContext, useState, useEffect, useRef, ReactNode } fro
 import { useToast } from "@/hooks/use-toast";
 import Papa from "papaparse";
 import { detectColumnTypes, sortRowsByType, type ColumnType } from "@/lib/columnTypes";
+import {
+  applyColumnFilters,
+  isFilterActive,
+  sanitizeFilter,
+  type ColumnFilter,
+} from "@/lib/columnFilters";
+import { dedupeRows } from "@/lib/dedupe";
 
 type TableRow = Record<string, unknown>;
 const STORAGE_KEY = "tableTamerData";
+// v1 stored { data, columns, columnVisibility, fileName, sortColumn,
+// sortDirection, pageSize }. v2 adds columnFilters; the loader migrates v1
+// in place and never drops stored data (see the restore effect).
+const STORAGE_VERSION = 2;
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_OPTIONS = new Set([10, 25, 50, 100]);
 
@@ -79,6 +90,7 @@ interface TableData {
   sortColumn: string | null;
   sortDirection: "asc" | "desc";
   searchQuery: string;
+  columnFilters: Record<string, ColumnFilter>;
   fileName: string;
   hasData: boolean;
   isLoading: boolean;
@@ -98,6 +110,9 @@ interface TableContextType extends TableData {
   resetColumnVisibility: () => void;
   updateSort: (column: string) => void;
   updateSearch: (query: string) => void;
+  setColumnFilter: (column: string, filter: ColumnFilter | null) => void;
+  clearColumnFilters: () => void;
+  removeDuplicateRows: (columns: string[]) => number;
   updatePageSize: (size: number) => void;
   updateCurrentPage: (page: number) => void;
   editCell: (rowIndex: number, column: string, value: string) => void;
@@ -107,6 +122,7 @@ interface TableContextType extends TableData {
   paginatedRows: TableRow[];
   totalRowCount: number;
   filteredRowCount: number;
+  activeFilterCount: number;
   setEditCell: (edit: CellEdit) => void;
   editingCell: CellEdit;
   transformCellValue: (type: "upper" | "lower" | "title" | "clear", value: string) => string;
@@ -133,6 +149,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
     sortColumn: null,
     sortDirection: "asc",
     searchQuery: "",
+    columnFilters: {},
     fileName: "",
     hasData: false,
     isLoading: false,
@@ -149,6 +166,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
   const totalRowCount = tableData.data.length;
   const filteredRowCount = tableData.filteredRows.length;
   const totalPages = Math.max(1, Math.ceil(filteredRowCount / tableData.pageSize));
+  const activeFilterCount = Object.values(tableData.columnFilters).filter(isFilterActive).length;
 
   const paginatedRows = tableData.filteredRows.slice(
     (tableData.currentPage - 1) * tableData.pageSize,
@@ -188,9 +206,26 @@ export function TableProvider({ children }: { children: ReactNode }) {
           columnVisibility[column] =
             parsedData?.columnVisibility?.[column] === false ? false : true;
         });
+        // v1 → v2 migration: stored filters did not exist before v1.4.0. Read
+        // them defensively (untrusted shape) and drop only malformed entries;
+        // the table data itself is kept untouched.
+        const storedFilters =
+          parsedData?.columnFilters && typeof parsedData.columnFilters === "object"
+            ? (parsedData.columnFilters as Record<string, unknown>)
+            : {};
+        const columnFilters: Record<string, ColumnFilter> = {};
+        columns.forEach((column) => {
+          const f = sanitizeFilter(storedFilters[column]);
+          if (f && isFilterActive(f)) columnFilters[column] = f;
+        });
         const visibleColumns = getVisibleColumns(columns, columnVisibility);
         const columnTypes = detectColumnTypes(data, columns);
-        const filteredRows = sortRows(data, sortColumn, sortDirection, columnTypes);
+        const filteredRows = sortRows(
+          applyColumnFilters(data, columnTypes, columnFilters),
+          sortColumn,
+          sortDirection,
+          columnTypes,
+        );
 
         setTableData((prev) => ({
           ...prev,
@@ -200,6 +235,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
           columnVisibility,
           visibleColumns: visibleColumns.length > 0 ? visibleColumns : columns,
           filteredRows,
+          columnFilters,
           fileName: typeof parsedData?.fileName === "string" ? parsedData.fileName : "",
           sortColumn,
           sortDirection,
@@ -226,9 +262,11 @@ export function TableProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (tableData.hasData) {
       const dataToSave = {
+        storageVersion: STORAGE_VERSION,
         data: tableData.data,
         columns: tableData.columns,
         columnVisibility: tableData.columnVisibility,
+        columnFilters: tableData.columnFilters,
         fileName: tableData.fileName,
         sortColumn: tableData.sortColumn,
         sortDirection: tableData.sortDirection,
@@ -265,6 +303,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
   }, [
     tableData.data,
     tableData.columnVisibility,
+    tableData.columnFilters,
     tableData.sortColumn,
     tableData.sortDirection,
     tableData.pageSize,
@@ -276,23 +315,32 @@ export function TableProvider({ children }: { children: ReactNode }) {
 
   // Helper functions
   /**
-   * Filters table rows based on search query
+   * Filters table rows based on the search query AND the active per-column
+   * filters (v1.4.0). A row must match both to stay visible.
    * @param rows Array of data rows to filter
    * @param query Search query string
-   * @returns Filtered array of rows that match the query
+   * @param columnFilters Active per-column filters
+   * @param columnTypes Detected column types (range filters compare by type)
+   * @returns Filtered array of rows that match the query and all filters
    */
-  const filterRows = (rows: TableRow[], query: string) => {
-    if (!query.trim()) {
-      return [...rows];
-    }
-
+  const filterRows = (
+    rows: TableRow[],
+    query: string,
+    columnFilters: Record<string, ColumnFilter>,
+    columnTypes: Record<string, ColumnType>,
+  ) => {
     const lowerQuery = query.toLowerCase().trim();
-    return rows.filter((row) => {
-      return Object.values(row).some(
-        (value) =>
-          value !== null && value !== undefined && String(value).toLowerCase().includes(lowerQuery),
-      );
-    });
+    const searched = lowerQuery
+      ? rows.filter((row) =>
+          Object.values(row).some(
+            (value) =>
+              value !== null &&
+              value !== undefined &&
+              String(value).toLowerCase().includes(lowerQuery),
+          ),
+        )
+      : [...rows];
+    return applyColumnFilters(searched, columnTypes, columnFilters);
   };
 
   /**
@@ -369,9 +417,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
 
       // TT-03: count rows that had a different number of fields and warn,
       // without blocking the load.
-      const fieldCountErrors = result.errors.filter(
-        (e) => e.type === "FieldMismatch",
-      );
+      const fieldCountErrors = result.errors.filter((e) => e.type === "FieldMismatch");
       const affectedRows = new Set(
         fieldCountErrors.map((e) => e.row).filter((r) => r !== undefined),
       ).size;
@@ -396,6 +442,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
           filteredRows: data,
           currentPage: 1,
           searchQuery: "",
+          columnFilters: {},
           sortColumn: null,
           sortDirection: "asc",
           hasData: true,
@@ -468,6 +515,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
         sortColumn: null,
         sortDirection: "asc",
         searchQuery: "",
+        columnFilters: {},
         fileName: "example_data.csv",
         hasData: true,
         isLoading: false,
@@ -562,7 +610,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
 
   const updateSearch = (query: string) => {
     setTableData((prev) => {
-      const filtered = filterRows(prev.data, query);
+      const filtered = filterRows(prev.data, query, prev.columnFilters, prev.columnTypes);
       const sorted = sortRows(filtered, prev.sortColumn, prev.sortDirection, prev.columnTypes);
 
       return {
@@ -572,6 +620,64 @@ export function TableProvider({ children }: { children: ReactNode }) {
         currentPage: 1,
       };
     });
+  };
+
+  /**
+   * Sets or clears one column's filter (v1.4.0). Pass null to clear.
+   * The filtered view is recomputed and the page resets to 1.
+   */
+  const setColumnFilter = (column: string, filter: ColumnFilter | null) => {
+    setTableData((prev) => {
+      const columnFilters = { ...prev.columnFilters };
+      if (filter && isFilterActive(filter)) {
+        columnFilters[column] = filter;
+      } else {
+        delete columnFilters[column];
+      }
+      const filtered = filterRows(prev.data, prev.searchQuery, columnFilters, prev.columnTypes);
+      const sorted = sortRows(filtered, prev.sortColumn, prev.sortDirection, prev.columnTypes);
+      return {
+        ...prev,
+        columnFilters,
+        filteredRows: sorted,
+        currentPage: 1,
+      };
+    });
+  };
+
+  const clearColumnFilters = () => {
+    setTableData((prev) => {
+      if (Object.keys(prev.columnFilters).length === 0) return prev;
+      const filtered = filterRows(prev.data, prev.searchQuery, {}, prev.columnTypes);
+      const sorted = sortRows(filtered, prev.sortColumn, prev.sortDirection, prev.columnTypes);
+      return {
+        ...prev,
+        columnFilters: {},
+        filteredRows: sorted,
+        currentPage: 1,
+      };
+    });
+  };
+
+  /**
+   * Removes duplicate rows (v1.4.0): rows equal on ALL chosen columns, keeping
+   * the first occurrence. Returns how many rows were removed (for the toast).
+   */
+  const removeDuplicateRows = (columns: string[]): number => {
+    const { kept, removedCount } = dedupeRows(tableData.data, columns);
+    if (removedCount > 0) {
+      setTableData((prev) => {
+        const filtered = filterRows(kept, prev.searchQuery, prev.columnFilters, prev.columnTypes);
+        const sorted = sortRows(filtered, prev.sortColumn, prev.sortDirection, prev.columnTypes);
+        return {
+          ...prev,
+          data: kept,
+          filteredRows: sorted,
+          currentPage: 1,
+        };
+      });
+    }
+    return removedCount;
   };
 
   const updatePageSize = (size: number) => {
@@ -619,8 +725,13 @@ export function TableProvider({ children }: { children: ReactNode }) {
       // Re-apply the search filter so an edit that no longer matches drops out,
       // but do not re-sort until the user sorts again.
       let filteredRows: TableRow[];
-      if (prev.searchQuery.trim()) {
-        filteredRows = filterRows(updatedData, prev.searchQuery);
+      if (prev.searchQuery.trim() || Object.keys(prev.columnFilters).length > 0) {
+        filteredRows = filterRows(
+          updatedData,
+          prev.searchQuery,
+          prev.columnFilters,
+          prev.columnTypes,
+        );
       } else {
         filteredRows = [...prev.filteredRows];
         filteredRows[dataIndex] = updatedRow;
@@ -750,6 +861,9 @@ export function TableProvider({ children }: { children: ReactNode }) {
     resetColumnVisibility,
     updateSort,
     updateSearch,
+    setColumnFilter,
+    clearColumnFilters,
+    removeDuplicateRows,
     updatePageSize,
     updateCurrentPage,
     editCell,
@@ -759,6 +873,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
     paginatedRows,
     totalRowCount,
     filteredRowCount,
+    activeFilterCount,
     setEditCell,
     editingCell,
     transformCellValue,
