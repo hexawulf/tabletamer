@@ -521,7 +521,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
         ],
         email: `example${i + 1}@example.com`,
         gender: ["Male", "Female"][Math.floor(Math.random() * 2)],
-        ip_address: `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+        ip_address: `203.0.113.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
         date: `${2023 - Math.floor(Math.random() * 3)}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, "0")}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, "0")}`,
         amount: `$${(Math.random() * 1000).toFixed(2)}`,
       }));

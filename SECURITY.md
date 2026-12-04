@@ -15,7 +15,7 @@ header regressions).
 
 Report it privately through GitHub Security Advisories
 (**Security → Advisories → Report a vulnerability**) or by email to
-`zk@hexawulf.dev`. Include:
+`dev@0xwulf.dev`. Include:
 
 - A description of the problem and its impact
 - Steps to reproduce, a sample CSV or a proof of concept
