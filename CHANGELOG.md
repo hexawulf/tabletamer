@@ -116,7 +116,7 @@ Dependency majors from Dependabot (#13–#16), reviewed and fixed by hand.
 
 - TT-11: the public site no longer sends `X-Content-Type-Options`,
   `X-Frame-Options` and `X-XSS-Protection` twice. The duplicates came from the
-  piapps nginx vhost (now removed); helmet's single copies remain
+  edge nginx vhost (now removed); helmet's single copies remain
   (`X-XSS-Protection: 0`). The live e2e run no longer expects this test to fail.
 
 ## [1.2.0] - 2026-11-20
@@ -141,7 +141,7 @@ Dependency majors from Dependabot (#13–#16), reviewed and fixed by hand.
 
 ### Known issues
 
-- TT-11: the piapps nginx vhost repeats headers helmet already sends
+- TT-11: the edge nginx vhost repeats headers helmet already sends
   (`X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`). Fixed
   in 1.2.1.
 
