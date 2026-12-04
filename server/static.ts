@@ -1,59 +1,23 @@
-import crypto from "node:crypto";
+// Production server module: static file serving and the log helper.
+//
+// This module must stay free of any import of vite / @vitejs/* / tailwindcss
+// (not even inside a function body as a static import): server/index.ts is
+// bundled with `esbuild --packages=external` WITHOUT code splitting, so a
+// dynamically imported local module gets inlined and its static external
+// imports are hoisted to the top of dist/index.js. A top-level
+// `import ... from "vite"` there would crash production under
+// `npm ci --omit=dev`. The dev-only Vite middleware lives in viteDev.ts and
+// reaches vite exclusively through `await import("vite")`, which esbuild
+// leaves as a runtime dynamic import. tests/prod-bundle.test.ts pins this.
 import express, { type Express } from "express";
 import fs from "fs";
 import path from "path";
-import { createServer as createViteServer, createLogger } from "vite";
-import { type Server } from "http";
-import viteConfig from "../vite.config";
-
-const viteLogger = createLogger();
 
 import logger from "./src/logger";
 
 export function log(message: string, source = "express") {
   // The Winston logger already includes a timestamp and service name.
-  // We can simplify this function to just pass the message and source.
   logger.info(`[${source}] ${message}`);
-}
-
-export async function setupVite(app: Express, server: Server) {
-  const vite = await createViteServer({
-    ...viteConfig,
-    configFile: false,
-    customLogger: {
-      ...viteLogger,
-      error: (msg, options) => {
-        viteLogger.error(msg, options);
-        process.exit(1);
-      },
-    },
-    server: {
-      middlewareMode: true,
-      hmr: { server },
-    },
-    appType: "custom",
-  });
-
-  app.use(vite.middlewares);
-  app.use(async (req, res, next) => {
-    const url = req.originalUrl;
-
-    try {
-      const clientTemplate = path.resolve(import.meta.dirname, "..", "client", "index.html");
-
-      // always reload the index.html file from disk incase it changes
-      let template = await fs.promises.readFile(clientTemplate, "utf-8");
-      template = template.replace(
-        `src="/src/main.tsx"`,
-        `src="/src/main.tsx?v=${crypto.randomUUID()}"`,
-      );
-      const page = await vite.transformIndexHtml(url, template);
-      res.status(200).set({ "Content-Type": "text/html" }).end(page);
-    } catch (e) {
-      vite.ssrFixStacktrace(e as Error);
-      next(e);
-    }
-  });
 }
 
 export function serveStatic(app: Express) {

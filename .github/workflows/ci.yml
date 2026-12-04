@@ -199,3 +199,38 @@ jobs:
           sha256sum -c SHA256SUMS
           cd ..
           rm -rf release
+
+  prod-install-smoke:
+    # The server bundle must run with a lean production install: dist/index.js
+    # may not statically import vite/@vitejs/*/tailwindcss (those are dev
+    # dependencies), so `npm ci --omit=dev --ignore-scripts` is enough. The
+    # script copies dist/ + manifests to a temp dir, installs without dev
+    # deps, and asserts node_modules has no vite and the server answers
+    # /, /healthz, an immutable asset and a JSON 404 on /api/*. Read-only
+    # scopes, no upload.
+    name: Production install smoke (npm ci --omit=dev)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.x"
+          cache: "npm"
+
+      # Full install (with dev deps) is needed here to run the build; the
+      # smoke itself reinstalls with --omit=dev in its own temp dir.
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Build
+        run: npm run build
+
+      - name: Production install smoke
+        run: bash scripts/prod-install-smoke.sh
