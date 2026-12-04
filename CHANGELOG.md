@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Money (currency) columns:** a column whose filled cells all parse as money
+  with one shared marker (leading/trailing `$` `€` `£` `¥`, or an ISO code like
+  `USD 12.50`; `,` thousands, `.` decimals; negatives `-$5.00` / `($5.00)`) is
+  typed `currency`. One parser (`parseMoneyValue`) drives detection, numeric
+  sort, the summary (min/max/mean/median formatted with the column's symbol and
+  2 decimals) and the number-range filter. Mixed currencies, European
+  `1.234,56`, phone numbers and IPs stay `string` and are never misparsed;
+  plain numbers are unchanged (still integer/decimal). The localStorage shape
+  is unchanged (types are re-detected on restore), so no migration is needed.
+
 ### Changed
 
 - **Lean production install:** `server/vite.ts` is split into `server/static.ts`
@@ -18,6 +30,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `npm ci --omit=dev --ignore-scripts`. Pinned by `tests/prod-bundle.test.ts`
   and a new CI job "Production install smoke (npm ci --omit=dev)" running
   `scripts/prod-install-smoke.sh`.
+- **React 19:** react, react-dom, @types/react and @types/react-dom move to 19
+  together (Dependabot PR #33). All current majors of wouter, the Radix
+  primitives, lucide-react and @testing-library/react already peer-accept
+  React 19, so no other major moved; no removed React API was in use.
+- Dependency updates: tailwind-merge 3.7.2 (#30), lint-staged 17.6.3 (#32).
+  eslint 10 (#31) and vitest 5 (#34) are NOT taken: eslint 10 peer-conflicts
+  with eslint-plugin-react-hooks 5.2.0 (its major is ignored by design) and
+  vitest 5 requires @types/node ^22/^24 (our pinned ^20 conflicts) — both would
+  need a major outside the allowed set.
+
+### Fixed
+
+- **390 px column-summary dialog:** below the `sm` breakpoint the summary now
+  renders as wrapping cards instead of a sideways-scrolling table — the dialog
+  and the page have `scrollWidth <= clientWidth` at 390 px in both themes
+  (geometry E2E), and long values wrap instead of overflowing.
 
 ## [1.4.0] - 2026-12-04
 

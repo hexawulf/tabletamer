@@ -1,7 +1,13 @@
 // Column summary statistics (v1.4.0): what a column contains at a glance —
 // detected type, count, empty cells, distinct values, min/max/mean/median for
 // numeric and date columns, and the most frequent values.
-import { parseDateValue, type ColumnType } from "./columnTypes";
+import {
+  parseDateValue,
+  parseMoneyValue,
+  moneyFormatOf,
+  formatMoneyValue,
+  type ColumnType,
+} from "./columnTypes";
 import { isBlankValue } from "./columnFilters";
 
 export interface ColumnStats {
@@ -29,6 +35,7 @@ export function computeColumnStats(
   let max: number | null = null;
   const summands: number[] = [];
   const freq = new Map<string, number>();
+  const moneyFormat = type === "currency" ? moneyFormatOf(rows.map((r) => r[column])) : null;
 
   for (const row of rows) {
     const v = row[column];
@@ -38,8 +45,13 @@ export function computeColumnStats(
     }
     const s = String(v);
     freq.set(s, (freq.get(s) ?? 0) + 1);
-    if (type === "integer" || type === "decimal" || type === "date") {
-      const n = type === "date" ? parseDateValue(v) : Number(s.trim());
+    if (type === "integer" || type === "decimal" || type === "date" || type === "currency") {
+      const n =
+        type === "date"
+          ? parseDateValue(v)
+          : type === "currency"
+            ? parseMoneyValue(v)
+            : Number(s.trim());
       if (n !== null && Number.isFinite(n)) {
         summands.push(n);
         min = min === null ? n : Math.min(min, n);
@@ -61,6 +73,9 @@ export function computeColumnStats(
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       const dd = String(d.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
+    }
+    if (type === "currency" && moneyFormat) {
+      return formatMoneyValue(n, moneyFormat.currency, moneyFormat.symbolAfter);
     }
     return String(Math.round(n * 1000) / 1000);
   };

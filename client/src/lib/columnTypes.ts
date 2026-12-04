@@ -8,11 +8,118 @@
 // forms we read them as DAY-FIRST (DD/MM/YYYY), which matches the operator's
 // locale; an ambiguous value like 03/04/2026 is treated as 3 April 2026.
 
-export type ColumnType = "integer" | "decimal" | "date" | "boolean" | "string" | "unknown";
+export type ColumnType =
+  "integer" | "decimal" | "date" | "boolean" | "currency" | "string" | "unknown";
 
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/;
 const DATE_SLASH = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/;
 const BOOLEANS = new Set(["true", "false", "yes", "no"]);
+
+// Money (currency) values, v1.5.0. One parser is used by detection, sort,
+// summary and the number-range filter.
+//
+// Accepted: an optional +/- sign, one leading or trailing symbol from
+// $ € £ ¥, or a 3-letter ISO code prefix ("USD 12.50"), thousands
+// separators "," with "." decimals, and accounting negatives "(5.00)" /
+// "-$5.00" / "($5.00)". Rejected (the column stays "string"): "$abc",
+// "1.2.3", "$", phone numbers, IPs, mixed currencies in one column, and the
+// ambiguous European "1.234,56" (dot as thousands separator) — it is never
+// misparsed, it just is not money. Plain numbers without any currency
+// marker are NOT money (they stay integer/decimal).
+const MONEY_SYMBOLS = new Set(["$", "€", "£", "¥"]);
+const ISO_CODE = /^[A-Z]{3}$/;
+// Digits with optional "," thousands groups and optional "." decimals.
+const MONEY_NUMBER = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^\d+(?:\.\d+)?$/;
+
+export interface ParsedMoney {
+  value: number;
+  currency: string; // symbol, ISO code, or "" for a bare accounting negative
+  symbolAfter: boolean; // trailing symbol ("5.00€")
+}
+
+function parseMoney(value: unknown): ParsedMoney | null {
+  if (isBlank(value)) return null;
+  let s = String(value).trim();
+  let negative = false;
+  const paren = /^\((.*)\)$/.exec(s);
+  if (paren) {
+    negative = true;
+    s = paren[1].trim();
+  }
+  const sign = /^([+-])\s*(.*)$/.exec(s);
+  if (sign) {
+    if (sign[1] === "-") negative = !negative;
+    s = sign[2].trim();
+  }
+  if (s === "") return null;
+
+  let currency: string | null = null;
+  let symbolAfter = false;
+  const first = s[0];
+  const last = s[s.length - 1];
+  if (MONEY_SYMBOLS.has(first)) {
+    currency = first;
+    s = s.slice(1).trim();
+    // Sign after the symbol ("$-5.00") is also accepted.
+    const sign2 = /^([+-])\s*(.*)$/.exec(s);
+    if (sign2) {
+      if (sign2[1] === "-") negative = !negative;
+      s = sign2[2].trim();
+    }
+  } else if (MONEY_SYMBOLS.has(last)) {
+    currency = last;
+    symbolAfter = true;
+    s = s.slice(0, -1).trim();
+  } else {
+    const code = /^([A-Za-z]{3})\s+(.+)$/.exec(s);
+    if (code && ISO_CODE.test(code[1].toUpperCase())) {
+      currency = code[1].toUpperCase();
+      s = code[2].trim();
+    }
+  }
+  if (currency === null) {
+    // A bare accounting negative "(5.00)" is still money, but carries no
+    // currency marker, so it never mixes with symbol/code columns.
+    if (!negative) return null;
+    currency = "";
+  }
+  if (!MONEY_NUMBER.test(s)) return null;
+  const n = Number(s.replace(/,/g, ""));
+  if (!Number.isFinite(n)) return null;
+  return { value: negative ? -n : n, currency, symbolAfter };
+}
+
+/** Numeric value of a money cell, or null when it is not a money value. */
+export function parseMoneyValue(value: unknown): number | null {
+  return parseMoney(value)?.value ?? null;
+}
+
+/** Currency marker of a money cell (symbol / ISO code / ""), or null. */
+export function moneyCurrencyOf(value: unknown): string | null {
+  return parseMoney(value)?.currency ?? null;
+}
+
+/** The shared currency marker of a column's money values, with symbol position. */
+export function moneyFormatOf(
+  values: unknown[],
+): { currency: string; symbolAfter: boolean } | null {
+  for (const v of values) {
+    const p = parseMoney(v);
+    if (p) return { currency: p.currency, symbolAfter: p.symbolAfter };
+  }
+  return null;
+}
+
+/** Format a number as money with the column's symbol and 2 decimals ("-$5.00"). */
+export function formatMoneyValue(n: number, currency: string, symbolAfter = false): string {
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  if (!currency) return `${sign}${abs}`;
+  return symbolAfter ? `${sign}${abs}${currency}` : `${sign}${currency}${abs}`;
+}
 
 const isBlank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
 
@@ -49,6 +156,15 @@ export function detectColumnType(values: unknown[]): ColumnType {
     return allInts ? "integer" : "decimal";
   }
 
+  // Money: every non-blank value parses as money AND shares one currency
+  // marker. Mixed currencies stay "string" (never misparsed). Plain numbers
+  // never reach this branch, so integer/decimal detection is unchanged.
+  const parsedMoney = nonBlank.map((v) => parseMoney(v));
+  if (parsedMoney.every((p) => p !== null)) {
+    const currencies = new Set(parsedMoney.map((p) => (p as ParsedMoney).currency));
+    if (currencies.size === 1) return "currency";
+  }
+
   const allDates = nonBlank.every((v) => parseDateValue(v) !== null);
   if (allDates) return "date";
 
@@ -80,15 +196,21 @@ const boolRank = (v: unknown): number => {
 // Comparator for one column given its detected type. Blanks always sort last,
 // in both directions. Returns the asc-order comparison; the caller negates for
 // desc (except blanks, which the wrapper keeps last).
-export function compareByType(
-  type: ColumnType,
-  a: unknown,
-  b: unknown,
-): number {
+export function compareByType(type: ColumnType, a: unknown, b: unknown): number {
   switch (type) {
     case "integer":
     case "decimal":
       return Number(String(a).trim()) - Number(String(b).trim());
+    case "currency": {
+      const ma = parseMoney(a);
+      const mb = parseMoney(b);
+      if (ma === null && mb === null) {
+        return String(a).localeCompare(String(b), undefined, { numeric: true });
+      }
+      if (ma === null) return 1; // unparseable sorts after parseable
+      if (mb === null) return -1;
+      return ma.value - mb.value;
+    }
     case "date": {
       const da = parseDateValue(a);
       const db = parseDateValue(b);

@@ -51,7 +51,7 @@ and either drag a `.csv` onto the drop zone or click **Try with example data**
 - Search across all columns (debounced while you type).
 - Filter any column: contains / equals, numeric or date ranges, empty or non-empty — combined with the search.
 - Open the **Summary** dialog for per-column type, count, empty, distinct, min/max/mean/median and top values.
-- Click a column header to sort. Sorting knows numbers, money values and dates, is stable, and always puts empty cells last. Dates with slashes are read day-first.
+- Click a column header to sort. Sorting knows numbers, dates and money values, is stable, and always puts empty cells last. Dates with slashes are read day-first. A money column (every filled cell is a currency value with one shared marker: a leading or trailing `$` `€` `£` `¥`, or an ISO code like `USD 12.50`, with `,` thousands and `.` decimals, and negatives as `-$5.00` or `($5.00)`) is typed `currency`: it sorts numerically, its summary shows min/max/mean/median formatted with the column's symbol and 2 decimals, and the number-range filter works on it. Mixed currencies, European `1.234,56`, phone numbers and IPs stay plain text columns.
 - Drag a header edge to resize a column.
 - Show or hide columns in the **Columns** dialog.
 - Page through the data with 10, 25, 50 or 100 rows per page.

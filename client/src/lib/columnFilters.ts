@@ -5,7 +5,7 @@
 //   contains / equals — text match (case-insensitive)
 //   range             — numeric or date range, blank bound = unbounded
 //   empty / nonempty  — blank-cell checks, work on every column type
-import { parseDateValue, type ColumnType } from "./columnTypes";
+import { parseDateValue, parseMoneyValue, type ColumnType } from "./columnTypes";
 
 export type ColumnFilterOp = "contains" | "equals" | "range" | "empty" | "nonempty";
 
@@ -57,12 +57,18 @@ const textMatch = (cellText: string, filter: ColumnFilter): boolean => {
   return filter.op === "equals" ? hay === needle : hay.includes(needle);
 };
 
-// Numeric / date bound comparison. Returns null when the bound is not usable
-// for the column type (treated as unbounded so a bad bound never hides rows).
+// Numeric / date / money bound comparison. Returns null when the bound is not
+// usable for the column type (treated as unbounded so a bad bound never
+// hides rows). For currency columns the bound may be a money string ("$10")
+// or a plain number ("10").
 function boundFor(type: ColumnType, bound: string | undefined): number | null {
   const s = (bound ?? "").trim();
   if (s === "") return null;
   if (type === "date") return parseDateValue(s);
+  if (type === "currency") {
+    const m = parseMoneyValue(s);
+    if (m !== null) return m;
+  }
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
@@ -70,6 +76,7 @@ function boundFor(type: ColumnType, bound: string | undefined): number | null {
 function cellNumber(type: ColumnType, value: unknown): number | null {
   if (isBlankValue(value)) return null;
   if (type === "date") return parseDateValue(value);
+  if (type === "currency") return parseMoneyValue(value);
   const n = Number(String(value).trim());
   return Number.isFinite(n) ? n : null;
 }

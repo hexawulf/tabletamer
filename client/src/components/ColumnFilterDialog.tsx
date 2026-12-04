@@ -46,9 +46,11 @@ export function ColumnFilterDialog({ column, onClose }: ColumnFilterDialogProps)
   const rangeHint =
     type === "date"
       ? "Dates as YYYY-MM-DD (or DD/MM/YYYY)"
-      : type === "integer" || type === "decimal"
-        ? "Numbers, e.g. 10 and 99.5"
-        : "Text compare";
+      : type === "currency"
+        ? "Money values, e.g. 10 and 99.50 (a $ sign is optional)"
+        : type === "integer" || type === "decimal"
+          ? "Numbers, e.g. 10 and 99.5"
+          : "Text compare";
 
   const buildFilter = (): ColumnFilter | null => {
     if (op === "empty" || op === "nonempty") return { op };
