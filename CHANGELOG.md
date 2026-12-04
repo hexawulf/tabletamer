@@ -48,6 +48,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   renders as wrapping cards instead of a sideways-scrolling table — the dialog
   and the page have `scrollWidth <= clientWidth` at 390 px in both themes
   (geometry E2E), and long values wrap instead of overflowing.
+  \=======
+
+### Changed
+
+together. All current majors of wouter, the Radix primitives, lucide-react
+and @testing-library/react already peer-accept React 19, so no other major
+moved. No removed API was in use (no ReactDOM.render/string refs/propTypes on
+function components/useRef() without an argument). Lint, tsc, 100 unit tests,
+the full E2E suite incl. axe in both themes, and before/after screenshots of
+every screen and dialog (1440 px and 390 px, light and dark) are identical;
+the react-vendor chunk grows from 45.8 kB to 69.1 kB gzip (React 19's
+react-dom production bundle), total client gzip ~140 kB -> ~165 kB.
 
 ## [1.4.0] - 2026-12-04
 
