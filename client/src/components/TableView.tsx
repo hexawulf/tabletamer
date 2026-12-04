@@ -433,7 +433,7 @@ export function TableView() {
                 value={String(pageSize)}
                 onValueChange={(value) => updatePageSize(Number(value))}
               >
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
