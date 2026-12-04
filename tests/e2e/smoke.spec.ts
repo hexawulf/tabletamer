@@ -52,7 +52,14 @@ test("app shell loads with security headers and no console errors", async ({ pag
   await expect(page).toHaveTitle("TableTamer");
   await expect(page.getByRole("heading", { name: "Welcome to TableTamer" })).toBeVisible();
   // Footer version comes from package.json at build time (__APP_VERSION__).
-  await expect(page.locator("footer")).toContainText(`TableTamer v${version}`);
+  // Locally the build must match package.json exactly; on LIVE the deployed
+  // release can lag the checkout until the operator deploys, so only require
+  // a well-formed version there.
+  if (LIVE) {
+    await expect(page.locator("footer")).toContainText(/TableTamer v\d+\.\d+\.\d+/);
+  } else {
+    await expect(page.locator("footer")).toContainText(`TableTamer v${version}`);
+  }
   // Header icons render (the GitHub mark is a local icon since lucide-react 1.x).
   await expect(page.getByRole("button", { name: "View on GitHub" }).locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Toggle theme" }).locator("svg")).toHaveCount(2);
@@ -155,7 +162,11 @@ test("teal SVG favicon loads and About modal closes cleanly", async ({ page, req
   await page.getByRole("button", { name: /about/i }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(`TableTamer v${version}`);
+  if (LIVE) {
+    await expect(dialog).toContainText(/TableTamer v\d+\.\d+\.\d+/);
+  } else {
+    await expect(dialog).toContainText(`TableTamer v${version}`);
+  }
   // Regression guard: Close button must stay inside viewport and be clickable.
   await dialog.getByRole("button", { name: "Close" }).first().click();
   await expect(dialog).toBeHidden();
