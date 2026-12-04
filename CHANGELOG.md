@@ -5,7 +5,73 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-04
+
+Column filters, column summary, duplicate removal; verifiable releases.
+
+Tier S+ release: product depth, a published security audit, a tag-driven
+release workflow with verifiable artifacts, a full E2E suite, and a
+high-severity audit gate in CI.
+
+### Added
+
+- **Per-column filters:** contains / equals, numeric and date ranges, and
+  empty / non-empty, AND-combined with the global search. Funnel button on
+  every column header, a Filters menu with an active-count badge and
+  clear-all.
+- **Column summary dialog:** detected type, filled/empty count, distinct
+  values, min/max/mean/median (type-aware, dates as ISO) and the top values
+  per column.
+- **Remove duplicate rows:** choose all or specific columns, see a live
+  preview of how many rows would be removed, keep the first occurrence.
+- **Release workflow** `.github/workflows/release.yml` on `v*` tags: a gate
+  (full `npm audit --audit-level=high`, lint, tsc, Vitest, build, E2E on the
+  production build, tag == package.json) runs before publishing; the release
+  ships a dist tarball (asserted free of `.env*` and source maps), a CycloneDX
+  SBOM and SHA256SUMS, attested with GitHub artifact attestation,
+  `gh release create --verify-tag`, title "vX.Y.Z — summary", notes from this
+  CHANGELOG. The same asset steps run as a dry run in CI on every PR, and
+  `tests/release-workflow.test.ts` pins the contract.
+- **Full E2E suite** (27 Playwright tests): load, search, typed sort, paging,
+  edit, transforms, column visibility, exports with formula-escape check,
+  persistence, the v1.3.2 stored-shape upgrade, the new features, keyboard
+  shortcuts, axe WCAG 2.1 AA in both themes, and 390 px geometry checks.
+- Published audit `docs/security/SECURITY_AUDIT_2026-12-04.md` (0 Critical,
+  0 High, 0 open Medium); `SECURITY_AUDIT.md` is now a pointer to it.
+
+### Fixed
+
+- Audit TT-A-01 (Medium): a CSV header named `__proto__` / `constructor` /
+  `prototype` (or a duplicate header) silently dropped the column and its
+  values. Reserved and duplicate names are now renamed at parse time and on
+  localStorage restore; no data is lost.
+- Audit TT-A-02 (Medium): 5xx error responses no longer echo the internal
+  error message to clients; details stay in the server log.
+- Audit TT-A-03 (Low): the stored localStorage blob is size-capped before it
+  is parsed on restore.
+- WCAG 2.5.3: the upload drop zone no longer overrides its accessible name
+  with an aria-label. WCAG 4.1.2: the toast close button and the rows-per-page
+  select now have accessible names (found by the new axe E2E test).
+- Public-repo hygiene: `ecosystem.config.cjs` resolves script/cwd from
+  `__dirname` and the pm2 logs from `os.homedir()` (resolved production paths
+  unchanged, pinned by `server/ecosystem.config.test.ts`); example-data IPs
+  use the TEST-NET-3 range; no internal hostnames or non-fleet emails remain
+  in tracked files.
+
+### Changed
+
+- CI's security job fails on any `high` or `critical` `npm audit` finding over
+  the full dependency graph (the client bundle is built from devDependencies).
+- The search box commits debounced (150 ms) so typing in large tables does not
+  re-filter on every keystroke.
+- localStorage saves carry `storageVersion: 2` (adds `columnFilters`); the
+  v1.3.2 shape is migrated in place and never drops data.
+- `SECURITY.md`: 1.4.x supported, private vulnerability reporting, link to the
+  published audit.
+
+### Security
+
+- `npm audit` (full graph): 0 vulnerabilities.
 
 ## [1.3.2] - 2026-12-02
 
@@ -116,7 +182,7 @@ Dependency majors from Dependabot (#13–#16), reviewed and fixed by hand.
 
 - TT-11: the public site no longer sends `X-Content-Type-Options`,
   `X-Frame-Options` and `X-XSS-Protection` twice. The duplicates came from the
-  piapps nginx vhost (now removed); helmet's single copies remain
+  edge nginx vhost (now removed); helmet's single copies remain
   (`X-XSS-Protection: 0`). The live e2e run no longer expects this test to fail.
 
 ## [1.2.0] - 2026-11-20
@@ -141,7 +207,7 @@ Dependency majors from Dependabot (#13–#16), reviewed and fixed by hand.
 
 ### Known issues
 
-- TT-11: the piapps nginx vhost repeats headers helmet already sends
+- TT-11: the edge nginx vhost repeats headers helmet already sends
   (`X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`). Fixed
   in 1.2.1.
 

@@ -22,7 +22,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["client/src/test-setup.ts"],
-    include: ["client/src/**/*.{test,spec}.{ts,tsx}", "server/**/*.{test,spec}.ts"],
+    include: [
+      "client/src/**/*.{test,spec}.{ts,tsx}",
+      "server/**/*.{test,spec}.ts",
+      "tests/**/*.test.ts",
+    ],
     coverage: {
       provider: "v8",
       include: ["client/src/context/**", "client/src/lib/**"],

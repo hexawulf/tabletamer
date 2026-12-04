@@ -42,7 +42,8 @@ export function FileUpload() {
       <div
         role="button"
         tabIndex={0}
-        aria-label="Upload CSV file"
+        // No aria-label: the accessible name is the visible text itself, so
+        // WCAG 2.5.3 Label in Name holds (axe label-content-name-mismatch).
         className={`w-full max-w-lg border-2 border-dashed rounded-xl p-10 sm:p-12 text-center bg-card shadow-xs transition duration-150 cursor-pointer group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
           isHovering
             ? "border-teal-500 bg-teal-50/70 dark:bg-teal-950/30"

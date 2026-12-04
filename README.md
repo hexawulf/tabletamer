@@ -3,7 +3,7 @@
 **Turn a CSV file into a table you can search, sort, edit and export, all in your browser.**
 
 <p>
-  <img src="https://img.shields.io/badge/version-1.3.1-0D9488" alt="v1.3.1" />
+  <img src="https://img.shields.io/badge/version-1.4.0-0D9488" alt="v1.4.0" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
   <img src="https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white" alt="Vite 7" />
@@ -13,11 +13,18 @@
 
 **Live:** [tabletamer.piapps.dev](https://tabletamer.piapps.dev)
 
+## Try it
+
+No account, no upload — open [tabletamer.piapps.dev](https://tabletamer.piapps.dev)
+and either drag a `.csv` onto the drop zone or click **Try with example data**
+(150 rows). Everything runs in your browser.
+
 ![TableTamer with the example data set, sorted by amount](screenshots/tabletamer.png)
 
 ## Contents
 
 - [Features](#features)
+- [Try it](#try-it)
 - [How your data is handled](#how-your-data-is-handled)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Quick start](#quick-start)
@@ -26,6 +33,7 @@
 - [Project layout](#project-layout)
 - [Deployment](#deployment)
 - [Tech stack](#tech-stack)
+- [Releases and verification](#releases-and-verification)
 - [Version history](#version-history)
 - [Contributing](#contributing)
 - [License](#license)
@@ -40,7 +48,9 @@
 
 **Explore**
 
-- Search across all columns.
+- Search across all columns (debounced while you type).
+- Filter any column: contains / equals, numeric or date ranges, empty or non-empty — combined with the search.
+- Open the **Summary** dialog for per-column type, count, empty, distinct, min/max/mean/median and top values.
 - Click a column header to sort. Sorting knows numbers, money values and dates, is stable, and always puts empty cells last. Dates with slashes are read day-first.
 - Drag a header edge to resize a column.
 - Show or hide columns in the **Columns** dialog.
@@ -48,6 +58,7 @@
 
 **Edit**
 
+- Remove duplicate rows (by all or chosen columns, with a preview count) via **Dedupe**.
 - Click a cell to edit it. An edited cell keeps its place until you sort again.
 - Apply a text transform before you save: UPPERCASE, lowercase, Title Case, or clear.
 
@@ -174,6 +185,22 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/healthz   # 200
 
 `pm2 status` alone is not enough: in v1.1.0 the process showed `online` but never opened the port.
 
+## Releases and verification
+
+Releases are created by the tag-driven
+[`.github/workflows/release.yml`](.github/workflows/release.yml) on `v*` tags
+— never by hand. Every release publishes a `dist/` tarball, a CycloneDX SBOM
+and a `SHA256SUMS` file, all attested with GitHub artifact attestation, after
+a gate (full `npm audit --audit-level=high`, lint, type check, unit tests,
+build, E2E on the production build, tag == `package.json` version) has passed.
+
+Verify a release locally:
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify tabletamer-vX.Y.Z.tar.gz --repo hexawulf/tabletamer
+```
+
 ## Tech stack
 
 - **Frontend:** React 18, TypeScript, Vite 7, Tailwind CSS 4, Radix UI primitives (shadcn/ui style), Lucide icons, Wouter
@@ -185,16 +212,17 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/healthz   # 200
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
-| Version   | Date       | Highlights                                                                                                  |
-| --------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| **1.3.1** | 2026-11-24 | Canonical teal UI + `TT` favicons, WCAG AA contrast, About modal & 404 fixes, dead code & bundle cleanup    |
-| **1.3.0** | 2026-11-20 | Tailwind CSS 4, Express 5, lucide-react 1.x, tailwind-merge 3; version shown from package.json              |
-| **1.2.1** | 2026-11-20 | Fix: security headers sent once (nginx duplicates removed)                                                  |
-| **1.2.0** | 2026-11-20 | Playwright smoke test in CI, SHA-pinned Node 24 actions, Dependabot, SECURITY.md                            |
-| **1.1.2** | 2026-11-18 | Removed unused server dependencies (`cors`, `express-rate-limit`)                                           |
-| **1.1.1** | 2026-11-18 | Fix: the server starts listening under pm2                                                                  |
-| **1.1.0** | 2026-11-18 | Audit fixes: no value coercion, type-aware sorting, storage-quota safety, formula-safe export, tests and CI |
-| **1.0.0** | 2025-05-13 | First release                                                                                               |
+| Version   | Date       | Highlights                                                                                                                                 |
+| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1.4.0** | 2026-12-04 | Per-column filters, column summary, dedupe, release workflow + SBOM/attestation, full E2E + axe, published audit, high-severity audit gate |
+| **1.3.1** | 2026-11-24 | Canonical teal UI + `TT` favicons, WCAG AA contrast, About modal & 404 fixes, dead code & bundle cleanup                                   |
+| **1.3.0** | 2026-11-20 | Tailwind CSS 4, Express 5, lucide-react 1.x, tailwind-merge 3; version shown from package.json                                             |
+| **1.2.1** | 2026-11-20 | Fix: security headers sent once (nginx duplicates removed)                                                                                 |
+| **1.2.0** | 2026-11-20 | Playwright smoke test in CI, SHA-pinned Node 24 actions, Dependabot, SECURITY.md                                                           |
+| **1.1.2** | 2026-11-18 | Removed unused server dependencies (`cors`, `express-rate-limit`)                                                                          |
+| **1.1.1** | 2026-11-18 | Fix: the server starts listening under pm2                                                                                                 |
+| **1.1.0** | 2026-11-18 | Audit fixes: no value coercion, type-aware sorting, storage-quota safety, formula-safe export, tests and CI                                |
+| **1.0.0** | 2025-05-13 | First release                                                                                                                              |
 
 Older security notes are in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 

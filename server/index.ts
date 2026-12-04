@@ -33,6 +33,23 @@ export function createApp() {
   return app;
 }
 
+// TT-A-02 (audit 2026-12-04): the error body must not leak internal error
+// messages (paths, stack hints) to clients. 4xx keep their message (they are
+// client errors with safe text); 5xx get a generic body — full details stay
+// in the winston log.
+export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+  const e = err as { status?: number; statusCode?: number; message?: string; stack?: string };
+  const status = e.status || e.statusCode || 500;
+  const message = status < 500 && e.message ? e.message : "Internal Server Error";
+  logger.error("Unhandled request error", {
+    status,
+    message: e.message || "Internal Server Error",
+    stack: e.stack,
+  });
+  if (res.headersSent) return;
+  res.status(status).json({ message });
+}
+
 export async function buildServer() {
   const app = createApp();
   const server = await registerRoutes(app);
@@ -45,13 +62,7 @@ export async function buildServer() {
     res.status(404).json({ error: "Not found" });
   });
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const e = err as { status?: number; statusCode?: number; message?: string; stack?: string };
-    const status = e.status || e.statusCode || 500;
-    const message = e.message || "Internal Server Error";
-    logger.error("Unhandled request error", { status, message, stack: e.stack });
-    res.status(status).json({ message });
-  });
+  app.use(errorHandler);
 
   // Only set up Vite in development, and after the API 404 so the catch-all
   // SPA route does not shadow it.

@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import {
   Search,
   Rows3,
@@ -11,6 +12,9 @@ import {
   FileSearch,
   ChevronsLeft,
   ChevronsRight,
+  Funnel,
+  BarChart3,
+  CopyX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +27,10 @@ import { Input } from "@/components/ui/input";
 import { useTableContext } from "@/context/TableContext";
 import { ColumnManager } from "./ColumnManager";
 import { CellEditor } from "./CellEditor";
+import { ColumnFilterDialog } from "./ColumnFilterDialog";
+import { ColumnSummaryDialog } from "./ColumnSummaryDialog";
+import { DedupeDialog } from "./DedupeDialog";
+import { isFilterActive } from "@/lib/columnFilters";
 import {
   Select,
   SelectContent,
@@ -51,10 +59,25 @@ export function TableView() {
     exportData,
     copyToClipboard,
     setEditCell,
+    columnFilters,
+    activeFilterCount,
+    clearColumnFilters,
   } = useTableContext();
 
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showCellEdit, setShowCellEdit] = useState(false);
+  const [filterColumn, setFilterColumn] = useState<string | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [showDedupe, setShowDedupe] = useState(false);
+
+  // The search input commits debounced (150 ms) so typing in a 100k-row table
+  // does not re-filter on every keystroke; external changes (Esc, Clear
+  // filters) still sync the input immediately.
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+  const debouncedSearch = useDebouncedCallback((q: string) => updateSearch(q), 150);
   const [isResizing, setIsResizing] = useState(false);
   const [resizingColumn, setResizingColumn] = useState<number | null>(null);
   const [columnWidths, setColumnWidths] = useState<Record<number, number>>({});
@@ -147,8 +170,11 @@ export function TableView() {
               type="text"
               placeholder="Search data..."
               className="pl-9 h-9 bg-background"
-              value={searchQuery}
-              onChange={(e) => updateSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                debouncedSearch(e.target.value);
+              }}
             />
           </div>
 
@@ -163,6 +189,56 @@ export function TableView() {
           <Button variant="outline" size="sm" onClick={() => setShowColumnManager(true)}>
             <Rows3 className="h-4 w-4" />
             Columns
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant={activeFilterCount > 0 ? "default" : "outline"}
+                size="sm"
+                aria-label={`Filters, ${activeFilterCount} active`}
+              >
+                <Funnel className={`h-4 w-4 ${activeFilterCount > 0 ? "text-teal-100" : ""}`} />
+                Filters
+                {activeFilterCount > 0 && (
+                  <span className="ml-1 px-1.5 py-px text-xs rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {Object.entries(columnFilters)
+                .filter(([, f]) => isFilterActive(f))
+                .map(([column]) => (
+                  <DropdownMenuItem key={column} onClick={() => setFilterColumn(column)}>
+                    {column}
+                  </DropdownMenuItem>
+                ))}
+              <DropdownMenuItem onClick={clearColumnFilters} disabled={activeFilterCount === 0}>
+                Clear all filters
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowSummary(true)}
+            title="Type, count, distinct, min/max/mean/median and top values per column"
+          >
+            <BarChart3 className="h-4 w-4" />
+            Summary
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowDedupe(true)}
+            title="Remove rows that are equal on all chosen columns (first occurrence kept)"
+          >
+            <CopyX className="h-4 w-4" />
+            Dedupe
           </Button>
 
           <DropdownMenu>
@@ -243,6 +319,26 @@ export function TableView() {
                           />
                         </span>
 
+                        {/* Per-column filter */}
+                        <button
+                          type="button"
+                          aria-label={`Filter column ${column}`}
+                          title={`Filter column ${column}`}
+                          className="ml-1.5 flex-none rounded p-0.5 hover:bg-teal-100 dark:hover:bg-teal-900"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFilterColumn(column);
+                          }}
+                        >
+                          <Funnel
+                            className={`h-3.5 w-3.5 ${
+                              isFilterActive(columnFilters[column])
+                                ? "text-teal-600 dark:text-teal-400 opacity-100"
+                                : "text-muted-foreground opacity-0 group-hover:opacity-60"
+                            }`}
+                          />
+                        </button>
+
                         {/* Resizer handle */}
                         <div
                           className="absolute right-0 top-0 h-full w-1 cursor-col-resize bg-slate-400 dark:bg-slate-600 hover:bg-teal-500 opacity-0 group-hover:opacity-60 hover:opacity-100"
@@ -292,7 +388,10 @@ export function TableView() {
                       <Button
                         variant="link"
                         className="mt-2 text-teal-700 dark:text-teal-400 text-sm"
-                        onClick={() => updateSearch("")}
+                        onClick={() => {
+                          updateSearch("");
+                          clearColumnFilters();
+                        }}
                       >
                         Clear filters
                       </Button>
@@ -347,7 +446,7 @@ export function TableView() {
                 value={String(pageSize)}
                 onValueChange={(value) => updatePageSize(Number(value))}
               >
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -424,6 +523,11 @@ export function TableView() {
       {/* Modals */}
       {showColumnManager && <ColumnManager onClose={() => setShowColumnManager(false)} />}
       {showCellEdit && <CellEditor onClose={() => setShowCellEdit(false)} />}
+      {filterColumn && (
+        <ColumnFilterDialog column={filterColumn} onClose={() => setFilterColumn(null)} />
+      )}
+      {showSummary && <ColumnSummaryDialog onClose={() => setShowSummary(false)} />}
+      {showDedupe && <DedupeDialog onClose={() => setShowDedupe(false)} />}
     </div>
   );
 }

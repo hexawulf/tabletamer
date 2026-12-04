@@ -64,5 +64,9 @@ export default tseslint.config(
       sourceType: "commonjs",
       globals: { ...globals.node },
     },
+    rules: {
+      // CommonJS config files (ecosystem.config.cjs) legitimately use require.
+      "@typescript-eslint/no-require-imports": "off",
+    },
   },
 );

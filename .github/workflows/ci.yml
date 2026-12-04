@@ -113,10 +113,89 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Fail the job on a production critical; moderate/high are reported but
-      # do not block (build-tooling noise).
-      - name: Audit (fail on critical)
-        run: npm audit --omit=dev --audit-level=critical
-      - name: Audit (report moderate+)
-        run: npm audit --omit=dev --audit-level=moderate
-        continue-on-error: true
+      # Full audit over the whole dependency graph (dev included): the shipped
+      # browser bundle is built from devDependencies, so a production-only gate
+      # would never see it. Fails on any high or critical — never hidden with
+      # continue-on-error.
+      - name: Audit (fail on high, full graph)
+        run: npm audit --audit-level=high
+
+  release-dry-run:
+    # The same asset steps release.yml runs on a v* tag, as a dry run on every
+    # PR: a broken publish step (tarball, SBOM, checksums, no-.env assertion)
+    # fails here instead of burning a tag. No upload, no gh, no write scopes.
+    name: Release asset dry run (tarball + SBOM + SHA256SUMS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.x"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Audit (fail on high, full graph)
+        run: npm audit --audit-level=high
+
+      - name: Lint
+        run: npm run lint
+
+      - name: TypeScript type check
+        run: npm run check
+
+      - name: Unit tests (incl. the release-workflow contract test)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Same check as release.yml, for the version in package.json.
+      - name: Release notes and title from CHANGELOG
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          summary="$(awk 'NF { print; exit }' release-notes.md)"
+          summary="${summary%.}"
+          if [ -z "$summary" ] || [ "${#summary}" -gt 72 ]; then
+            echo "ERROR: the first line of CHANGELOG [$version] is the release title summary; it must be 1-72 chars" >&2
+            exit 1
+          fi
+          echo "release title: v${version} — ${summary}"
+
+      - name: Dry-run the release asset steps
+        env:
+          RELEASE_TAG: v0.0.0-dryrun
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          mkdir -p release
+          npm sbom --sbom-format=cyclonedx --sbom-type=application > "release/tabletamer-${RELEASE_TAG}-sbom.cdx.json"
+          tar -czf "release/tabletamer-${RELEASE_TAG}.tar.gz" dist
+          if tar -tzf "release/tabletamer-${RELEASE_TAG}.tar.gz" | grep -E '(^|/)\.env'; then
+            echo "ERROR: .env* file found in the tarball" >&2
+            exit 1
+          fi
+          if tar -tzf "release/tabletamer-${RELEASE_TAG}.tar.gz" | grep -E '\.map$'; then
+            echo "ERROR: source map found in the tarball" >&2
+            exit 1
+          fi
+          cd release
+          sha256sum "tabletamer-${RELEASE_TAG}.tar.gz" "tabletamer-${RELEASE_TAG}-sbom.cdx.json" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cd ..
+          rm -rf release

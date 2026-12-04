@@ -38,16 +38,26 @@ export function AboutModal({ onClose }: AboutModalProps) {
               <h2 className="text-base font-bold text-teal-700 dark:text-teal-400">
                 TableTamer v{__APP_VERSION__}
               </h2>
-              <p className="text-xs text-muted-foreground">Released: November 2026</p>
+              <p className="text-xs text-muted-foreground">Released: December 2026</p>
             </div>
-            <a
-              href="https://github.com/hexawulf/tabletamer"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              GitHub Repository
-            </a>
+            <div className="flex items-center gap-3">
+              <a
+                href={`https://github.com/hexawulf/tabletamer/releases/tag/v${__APP_VERSION__}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+              >
+                Release notes
+              </a>
+              <a
+                href="https://github.com/hexawulf/tabletamer"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+              >
+                GitHub Repository
+              </a>
+            </div>
           </div>
 
           <p className="text-muted-foreground leading-relaxed">
@@ -60,11 +70,11 @@ export function AboutModal({ onClose }: AboutModalProps) {
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 list-disc pl-5 text-muted-foreground">
               <li>Drag-and-drop CSV upload</li>
               <li>Type-aware, stable sorting</li>
-              <li>Cross-column search &amp; pagination</li>
+              <li>Cross-column search, per-column filters &amp; pagination</li>
+              <li>Column summary &amp; duplicate removal</li>
               <li>Column visibility &amp; resizing</li>
               <li>Inline editing &amp; case transforms</li>
               <li>Formula-safe CSV &amp; JSON export</li>
-              <li>No silent value coercion</li>
               <li>Light &amp; dark themes + shortcuts</li>
             </ul>
           </div>

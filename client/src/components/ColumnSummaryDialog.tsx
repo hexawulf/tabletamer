@@ -1,0 +1,82 @@
+import { useMemo } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useTableContext } from "@/context/TableContext";
+import { computeAllColumnStats } from "@/lib/columnStats";
+
+interface ColumnSummaryDialogProps {
+  onClose: () => void;
+}
+
+/**
+ * Column summary panel (v1.4.0): type, count, empty, distinct and
+ * min/max/mean/median per column, plus the most frequent values.
+ * Computed from the full loaded data (not just the filtered view).
+ */
+export function ColumnSummaryDialog({ onClose }: ColumnSummaryDialogProps) {
+  const { data, columns, columnTypes } = useTableContext();
+
+  const stats = useMemo(
+    () => computeAllColumnStats(data, columns, columnTypes),
+    [data, columns, columnTypes],
+  );
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Column summary</DialogTitle>
+        </DialogHeader>
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-border text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
+                <th className="px-2 py-1.5">Column</th>
+                <th className="px-2 py-1.5">Type</th>
+                <th className="px-2 py-1.5 text-right">Filled</th>
+                <th className="px-2 py-1.5 text-right">Empty</th>
+                <th className="px-2 py-1.5 text-right">Distinct</th>
+                <th className="px-2 py-1.5">Min</th>
+                <th className="px-2 py-1.5">Max</th>
+                <th className="px-2 py-1.5">Mean</th>
+                <th className="px-2 py-1.5">Median</th>
+                <th className="px-2 py-1.5">Top values</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {stats.map((s) => (
+                <tr key={s.column}>
+                  <td className="px-2 py-1.5 font-medium max-w-40 truncate" title={s.column}>
+                    {s.column}
+                  </td>
+                  <td className="px-2 py-1.5 text-muted-foreground">{s.type}</td>
+                  <td className="px-2 py-1.5 text-right">{s.count}</td>
+                  <td className="px-2 py-1.5 text-right">{s.empty}</td>
+                  <td className="px-2 py-1.5 text-right">{s.distinct}</td>
+                  <td className="px-2 py-1.5 font-mono text-xs">{s.min ?? "—"}</td>
+                  <td className="px-2 py-1.5 font-mono text-xs">{s.max ?? "—"}</td>
+                  <td className="px-2 py-1.5 font-mono text-xs">{s.mean ?? "—"}</td>
+                  <td className="px-2 py-1.5 font-mono text-xs">{s.median ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {s.top.length === 0
+                      ? "—"
+                      : s.top.map((t) => `${t.value} (${t.count})`).join(", ")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
