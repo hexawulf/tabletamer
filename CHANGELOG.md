@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Money (currency) columns:** a column whose filled cells all parse as money
+  with one shared marker (leading/trailing `$` `€` `£` `¥`, or an ISO code like
+  `USD 12.50`; `,` thousands, `.` decimals; negatives `-$5.00` / `($5.00)`) is
+  typed `currency`. One parser (`parseMoneyValue`) drives detection, numeric
+  sort, the summary (min/max/mean/median formatted with the column's symbol and
+  2 decimals) and the number-range filter. Mixed currencies, European
+  `1.234,56`, phone numbers and IPs stay `string` and are never misparsed;
+  plain numbers are unchanged (still integer/decimal). The localStorage shape
+  is unchanged (types are re-detected on restore), so no migration is needed.
+
 ## [1.4.0] - 2026-12-04
 
 Column filters, column summary, duplicate removal; verifiable releases.
