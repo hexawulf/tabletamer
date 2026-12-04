@@ -3,9 +3,9 @@
 **Turn a CSV file into a table you can search, sort, edit and export, all in your browser.**
 
 <p>
-  <img src="https://img.shields.io/badge/version-1.4.0-0D9488" alt="v1.4.0" />
+  <img src="https://img.shields.io/badge/version-1.5.0-0D9488" alt="v1.5.0" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
-  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white" alt="Vite 7" />
   <a href="https://github.com/hexawulf/tabletamer/actions/workflows/ci.yml"><img src="https://github.com/hexawulf/tabletamer/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT" /></a>
@@ -211,7 +211,7 @@ gh attestation verify tabletamer-vX.Y.Z.tar.gz --repo hexawulf/tabletamer
 
 ## Tech stack
 
-- **Frontend:** React 18, TypeScript, Vite 7, Tailwind CSS 4, Radix UI primitives (shadcn/ui style), Lucide icons, Wouter
+- **Frontend:** React 19, TypeScript, Vite 7, Tailwind CSS 4, Radix UI primitives (shadcn/ui style), Lucide icons, Wouter
 - **Data:** PapaParse, browser `localStorage`, Clipboard API
 - **Server:** Express 5, Helmet, compression, Winston
 - **Tooling:** Vitest, Testing Library, Supertest, Playwright, ESLint 9, Prettier, Husky, lint-staged, esbuild
@@ -220,17 +220,18 @@ gh attestation verify tabletamer-vX.Y.Z.tar.gz --repo hexawulf/tabletamer
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
-| Version   | Date       | Highlights                                                                                                                                 |
-| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **1.4.0** | 2026-12-04 | Per-column filters, column summary, dedupe, release workflow + SBOM/attestation, full E2E + axe, published audit, high-severity audit gate |
-| **1.3.1** | 2026-11-24 | Canonical teal UI + `TT` favicons, WCAG AA contrast, About modal & 404 fixes, dead code & bundle cleanup                                   |
-| **1.3.0** | 2026-11-20 | Tailwind CSS 4, Express 5, lucide-react 1.x, tailwind-merge 3; version shown from package.json                                             |
-| **1.2.1** | 2026-11-20 | Fix: security headers sent once (nginx duplicates removed)                                                                                 |
-| **1.2.0** | 2026-11-20 | Playwright smoke test in CI, SHA-pinned Node 24 actions, Dependabot, SECURITY.md                                                           |
-| **1.1.2** | 2026-11-18 | Removed unused server dependencies (`cors`, `express-rate-limit`)                                                                          |
-| **1.1.1** | 2026-11-18 | Fix: the server starts listening under pm2                                                                                                 |
-| **1.1.0** | 2026-11-18 | Audit fixes: no value coercion, type-aware sorting, storage-quota safety, formula-safe export, tests and CI                                |
-| **1.0.0** | 2025-05-13 | First release                                                                                                                              |
+| Version   | Date       | Highlights                                                                                                                                          |
+| --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1.5.0** | 2026-12-05 | Lean production install (`npm ci --omit=dev`), money (currency) columns with typed sort/summary/range filter, React 19, 390 px summary dialog cards |
+| **1.4.0** | 2026-12-04 | Per-column filters, column summary, dedupe, release workflow + SBOM/attestation, full E2E + axe, published audit, high-severity audit gate          |
+| **1.3.1** | 2026-11-24 | Canonical teal UI + `TT` favicons, WCAG AA contrast, About modal & 404 fixes, dead code & bundle cleanup                                            |
+| **1.3.0** | 2026-11-20 | Tailwind CSS 4, Express 5, lucide-react 1.x, tailwind-merge 3; version shown from package.json                                                      |
+| **1.2.1** | 2026-11-20 | Fix: security headers sent once (nginx duplicates removed)                                                                                          |
+| **1.2.0** | 2026-11-20 | Playwright smoke test in CI, SHA-pinned Node 24 actions, Dependabot, SECURITY.md                                                                    |
+| **1.1.2** | 2026-11-18 | Removed unused server dependencies (`cors`, `express-rate-limit`)                                                                                   |
+| **1.1.1** | 2026-11-18 | Fix: the server starts listening under pm2                                                                                                          |
+| **1.1.0** | 2026-11-18 | Audit fixes: no value coercion, type-aware sorting, storage-quota safety, formula-safe export, tests and CI                                         |
+| **1.0.0** | 2025-05-13 | First release                                                                                                                                       |
 
 Older security notes are in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
