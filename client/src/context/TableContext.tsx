@@ -9,6 +9,7 @@ import {
   type ColumnFilter,
 } from "@/lib/columnFilters";
 import { dedupeRows } from "@/lib/dedupe";
+import { remapRowKeys, sanitizeColumnName, sanitizeColumns } from "@/lib/safeColumns";
 
 type TableRow = Record<string, unknown>;
 const STORAGE_KEY = "tableTamerData";
@@ -16,6 +17,11 @@ const STORAGE_KEY = "tableTamerData";
 // sortDirection, pageSize }. v2 adds columnFilters; the loader migrates v1
 // in place and never drops stored data (see the restore effect).
 const STORAGE_VERSION = 2;
+// Restore guard (audit 2026-12-04, TT-A-03): never JSON.parse an unbounded
+// stored blob synchronously — a corrupted or hostile entry could block the
+// main thread. Browser localStorage quotas are ~5 MB, so 4 MB is above any
+// storable table while still bounding the parse.
+const MAX_STORED_CHARS = 4 * 1024 * 1024;
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_OPTIONS = new Set([10, 25, 50, 100]);
 
@@ -64,15 +70,18 @@ const normalizeRows = (rows: unknown[]): TableRow[] =>
     });
 
 const getColumnsFromRows = (rows: TableRow[]) => {
-  const columnSet = new Set<string>();
+  const rawKeys = new Set<string>();
   rows.forEach((row) => {
     Object.keys(row).forEach((key) => {
       if (key.trim()) {
-        columnSet.add(key);
+        rawKeys.add(key);
       }
     });
   });
-  return Array.from(columnSet);
+  // TT-A-01: rename reserved / duplicate keys once, so every column survives
+  // as a safe own property.
+  const taken = new Set<string>();
+  return Array.from(rawKeys).map((key) => sanitizeColumnName(key, taken));
 };
 
 const getBaseFileName = (fileName: string) =>
@@ -177,21 +186,33 @@ export function TableProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const savedData = localStorage.getItem(STORAGE_KEY);
     if (savedData) {
+      // TT-A-03: size guard before parsing (see MAX_STORED_CHARS).
+      if (savedData.length > MAX_STORED_CHARS) {
+        localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
       try {
         const parsedData = JSON.parse(savedData);
-        const data = normalizeRows(Array.isArray(parsedData?.data) ? parsedData.data : []);
+        let data = normalizeRows(Array.isArray(parsedData?.data) ? parsedData.data : []);
         if (data.length === 0) {
           localStorage.removeItem(STORAGE_KEY);
           return;
         }
 
-        const columns: string[] =
+        const storedColumns =
           Array.isArray(parsedData?.columns) && parsedData.columns.length > 0
             ? parsedData.columns.filter(
                 (column: unknown): column is string =>
                   typeof column === "string" && column.trim().length > 0,
               )
             : getColumnsFromRows(data);
+        // TT-A-01: stored blobs are untrusted — sanitize reserved column names
+        // and remap the row keys so no value is lost and no object write hits
+        // an inherited accessor.
+        const { columns, mapping } = sanitizeColumns(storedColumns);
+        if (Object.keys(mapping).length > 0) {
+          data = data.map((row) => remapRowKeys(row, mapping));
+        }
         const sortColumn =
           typeof parsedData?.sortColumn === "string" && columns.includes(parsedData.sortColumn)
             ? parsedData.sortColumn
@@ -392,10 +413,15 @@ export function TableProvider({ children }: { children: ReactNode }) {
 
     try {
       const result = await new Promise<Papa.ParseResult<TableRow>>((resolve, reject) => {
+        // TT-A-01: transformHeader renames reserved ("__proto__", "constructor",
+        // "prototype") and duplicate headers, because PapaParse's plain-object
+        // row assignment silently drops a "__proto__" column and its values.
+        const takenHeaders = new Set<string>();
         Papa.parse(file, {
           header: true,
           skipEmptyLines: true,
           dynamicTyping: false, // TT-02: keep original strings; no silent coercion
+          transformHeader: (header) => sanitizeColumnName(header, takenHeaders),
           complete: (parseResult) => {
             // TT-03: do not reject on per-row field-count errors. A single
             // ragged row must not throw the whole file away. Only a parse
