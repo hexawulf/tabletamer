@@ -78,10 +78,11 @@ const getColumnsFromRows = (rows: TableRow[]) => {
       }
     });
   });
-  // TT-A-01: rename reserved / duplicate keys once, so every column survives
-  // as a safe own property.
-  const taken = new Set<string>();
-  return Array.from(rawKeys).map((key) => sanitizeColumnName(key, taken));
+  // Raw keys: the parse path already renamed reserved headers (transformHeader)
+  // and the restore path renames them together with the row keys
+  // (sanitizeColumns + remapRowKeys). Renaming here alone would leave the rows
+  // keyed by the old name and hide that column's values.
+  return Array.from(rawKeys);
 };
 
 const getBaseFileName = (fileName: string) =>
@@ -521,7 +522,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
         ],
         email: `example${i + 1}@example.com`,
         gender: ["Male", "Female"][Math.floor(Math.random() * 2)],
-        ip_address: `203.0.113.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+        ip_address: `203.0.113.${Math.floor(Math.random() * 254) + 1}`,
         date: `${2023 - Math.floor(Math.random() * 3)}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, "0")}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, "0")}`,
         amount: `$${(Math.random() * 1000).toFixed(2)}`,
       }));

@@ -68,6 +68,38 @@ describe("TT-A-01: reserved column names survive parsing", () => {
     expect(api.current!.data[0].a).toBe("x");
     expect(({} as Record<string, unknown>).v1).toBeUndefined();
   });
+
+  it("restore keeps ordinary columns named like Object.prototype members (toString)", async () => {
+    // Audit fix (Claude): the remap looked up mapping[key] without an own-property
+    // check, so a "toString" column next to a reserved one was renamed to the
+    // inherited function's source text.
+    localStorage.setItem(
+      "tableTamerData",
+      JSON.stringify({
+        data: [JSON.parse('{"__proto__":"p","toString":"t","valueOf":"v"}')],
+        columns: ["__proto__", "toString", "valueOf"],
+      }),
+    );
+    const api = harness();
+    await act(async () => {});
+    expect(api.current!.columns).toEqual(["__proto__ (column)", "toString", "valueOf"]);
+    expect(api.current!.data[0].toString).toBe("t");
+    expect(api.current!.data[0].valueOf).toBe("v");
+  });
+
+  it("restore without a stored column list keeps a reserved column's values", async () => {
+    // Audit fix (Claude): columns derived from the rows were renamed, but the
+    // rows kept the old key, so the column showed up empty.
+    localStorage.setItem(
+      "tableTamerData",
+      JSON.stringify({ data: [{ constructor: "c1", a: "x" }] }),
+    );
+    const api = harness();
+    await act(async () => {});
+    expect(api.current!.columns).toEqual(["constructor (column)", "a"]);
+    expect(api.current!.data[0]["constructor (column)"]).toBe("c1");
+    expect(api.current!.data[0].a).toBe("x");
+  });
 });
 
 describe("TT-A-03: oversized stored blobs are rejected before parsing", () => {

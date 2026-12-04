@@ -14,13 +14,16 @@ export function useDebouncedCallback<A extends unknown[]>(
   fnRef.current = fn;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const debounced = useCallback((...args: A) => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      fnRef.current(...args);
-    }, delay);
-  }, []);
+  const debounced = useCallback(
+    (...args: A) => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        fnRef.current(...args);
+      }, delay);
+    },
+    [delay],
+  );
 
   useEffect(
     () => () => {

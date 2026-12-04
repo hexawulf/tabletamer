@@ -74,11 +74,13 @@ export function remapRowKeys<T extends Record<string, unknown>>(
   mapping: Record<string, string>,
 ): T {
   const entries = Object.entries(row);
-  const needsRemap = entries.some(([k]) => mapping[k] !== undefined);
+  // Own-property lookups only: mapping["toString"] would otherwise return the
+  // inherited Object.prototype function and rename an ordinary column.
+  const needsRemap = entries.some(([k]) => Object.hasOwn(mapping, k));
   if (!needsRemap) return row;
   const out: Record<string, unknown> = {};
   for (const [key, value] of entries) {
-    const target = mapping[key] ?? key;
+    const target = Object.hasOwn(mapping, key) ? mapping[key] : key;
     Object.defineProperty(out, target, {
       value,
       enumerable: true,
