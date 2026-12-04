@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **390 px column-summary dialog:** below the `sm` breakpoint the summary now
+  renders as wrapping cards instead of a sideways-scrolling table — the dialog
+  and the page have `scrollWidth <= clientWidth` at 390 px in both themes
+  (geometry E2E), and long values wrap instead of overflowing.
+
 ## [1.4.0] - 2026-12-04
 
 Column filters, column summary, duplicate removal; verifiable releases.
