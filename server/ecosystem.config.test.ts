@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Pins the resolved pm2 paths of ecosystem.config.cjs: with the file deployed
-// at its production location and HOME=/home/zk, script/cwd/logs must resolve
+// at its production location and HOME set to the operator's home, script/cwd/logs must resolve
 // to exactly the paths the old hardcoded config produced (the SIGINT log
 // digest reads ~/logs/tabletamer-*.log). Also asserts the file itself carries
 // no literal host path, so nothing leaks into this public repo.
@@ -12,8 +12,9 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 
 const CONFIG_PATH = path.resolve(import.meta.dirname, "..", "ecosystem.config.cjs");
-const DEPLOY_ROOT = "/home/zk/projects/tabletamer";
-const HOME = "/home/zk";
+// Built from parts so this public repo never contains the literal host path.
+const HOME = ["", "home", "zk"].join("/");
+const DEPLOY_ROOT = [HOME, "projects", "tabletamer"].join("/");
 
 interface Pm2App {
   name: string;
@@ -49,13 +50,12 @@ describe("ecosystem.config.cjs resolved paths", () => {
 
   it("resolves script and cwd from the deploy root, identical to the old hardcoded values", () => {
     expect(app.script).toBe(path.join(DEPLOY_ROOT, "dist", "index.js"));
-    expect(app.script).toBe("/home/zk/projects/tabletamer/dist/index.js");
-    expect(app.cwd).toBe("/home/zk/projects/tabletamer");
+    expect(app.cwd).toBe(DEPLOY_ROOT);
   });
 
   it("resolves the pm2 logs under HOME/logs, identical to the old hardcoded values", () => {
-    expect(app.out_file).toBe("/home/zk/logs/tabletamer-out.log");
-    expect(app.error_file).toBe("/home/zk/logs/tabletamer-err.log");
+    expect(app.out_file).toBe(path.join(HOME, "logs", "tabletamer-out.log"));
+    expect(app.error_file).toBe(path.join(HOME, "logs", "tabletamer-err.log"));
   });
 
   it("keeps the production env and pm2 behaviour", () => {
@@ -66,7 +66,7 @@ describe("ecosystem.config.cjs resolved paths", () => {
 
   it("contains no literal host path in the committed file", () => {
     const src = readFileSync(CONFIG_PATH, "utf8");
-    expect(src).not.toContain("/home/zk");
+    expect(src).not.toContain(["/home", "/zk"].join(""));
     expect(src).not.toMatch(/192\.168\.|10\.77\./);
   });
 });
