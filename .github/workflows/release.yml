@@ -43,10 +43,38 @@ jobs:
           node-version: "24.x"
           cache: "npm"
 
+      # No install scripts: this job holds write and id-token scopes.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       # ---------- gate: everything below must pass before anything publishes ----------
+
+      - name: Tag matches package.json version
+        run: |
+          version="${RELEASE_TAG#v}"
+          node -e 'if (require("./package.json").version !== process.argv[1]) { console.error(`package.json version ${require("./package.json").version} != tag ${process.argv[1]}`); process.exit(1) }' "$version"
+
+      # Release notes = the CHANGELOG section for this version. Its first
+      # non-blank line is the title summary ("vX.Y.Z — <summary>"), so it must
+      # exist and stay short. Checked here, before anything is built or
+      # published, and by the same step in ci.yml on every PR.
+      - name: Release notes and title from CHANGELOG
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          summary="$(awk 'NF { print; exit }' release-notes.md)"
+          summary="${summary%.}"
+          if [ -z "$summary" ] || [ "${#summary}" -gt 72 ]; then
+            echo "ERROR: the first line of CHANGELOG [$version] is the release title summary; it must be 1-72 chars" >&2
+            exit 1
+          fi
+          echo "RELEASE_SUMMARY=${summary}" >> "$GITHUB_ENV"
 
       # Full audit over the whole dependency graph (dev included): the shipped
       # browser bundle is built from devDependencies, so a production-only gate
@@ -73,11 +101,6 @@ jobs:
       - name: E2E against the production build
         run: npm run test:e2e
 
-      - name: Tag matches package.json version
-        run: |
-          version="${RELEASE_TAG#v}"
-          node -e 'if (require("./package.json").version !== process.argv[1]) { console.error(`package.json version ${require("./package.json").version} != tag ${process.argv[1]}`); process.exit(1) }' "$version"
-
       # ---------- publish ----------
 
       - name: Create release assets
@@ -101,16 +124,6 @@ jobs:
           sha256sum "tabletamer-${RELEASE_TAG}.tar.gz" "tabletamer-${RELEASE_TAG}-sbom.cdx.json" > SHA256SUMS
           sha256sum -c SHA256SUMS
           cd ..
-          # Release notes = the CHANGELOG section for this version; its first
-          # line is the short summary used in the release title ("vX.Y.Z — …").
-          awk -v heading="## [$version]" '
-            index($0, heading) == 1 { found = 1; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
-          test -s release-notes.md
-          summary=$(grep -m1 -v '^[[:space:]]*$' release-notes.md | sed 's/[.*]//g' | cut -c1-80)
-          echo "release-summary=${summary}" >> "$GITHUB_ENV"
 
       - name: Attest release assets
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -120,7 +133,6 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          release_summary: ${{ env.release_summary }}
         run: |
           gh release create "$RELEASE_TAG" release/tabletamer-* release/SHA256SUMS \
-            --verify-tag --title "${RELEASE_TAG} — ${release_summary}" --notes-file release-notes.md
+            --verify-tag --title "${RELEASE_TAG} — ${RELEASE_SUMMARY}" --notes-file release-notes.md

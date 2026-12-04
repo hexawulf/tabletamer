@@ -3,9 +3,8 @@
 //
 // LIVE SAFETY: every test in this file only ever issues GET requests to the
 // server (page + static assets); all data lives in the test browser's
-// localStorage and downloads are browser-side. Tests that exercise the v1.4.0
-// UI (filters, summary, dedupe) are skipped on LIVE until the operator has
-// deployed 1.4.0 — the live site then runs this same suite fully.
+// localStorage and downloads are browser-side. Run it against the live site
+// only after deploying: the whole suite, unskipped, is the post-deploy check.
 //
 // No test in this suite may be skipped unconditionally: CI runs it as a
 // required job and the suite must fail, not pass, if it ever stops running.
@@ -13,9 +12,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
-
-const LIVE = process.env.TABLETAMER_BASE_URL !== undefined;
-const ONLY_ON_140 = { reason: "live still runs v1.3.2 until v1.4.0 is deployed" };
 
 const FIXTURES = path.resolve(import.meta.dirname, "fixtures");
 const peopleCsv = {
@@ -218,13 +214,11 @@ test.describe("persistence and upgrade", () => {
     // The hidden column stays hidden, the sort is restored.
     await expect(page.locator("table thead")).not.toContainText("age");
     await expect(page.locator("footer")).toContainText("legacy.csv");
-    // And the next save carries storageVersion 2 without dropping data
-    // (on LIVE, which still runs v1.3.2 until v1.4.0 is deployed, the saved
-    // shape simply has no storageVersion yet).
+    // And the next save carries storageVersion 2 without dropping data.
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("tableTamerData") ?? "{}"),
     );
-    if (!LIVE) expect(saved.storageVersion).toBe(2);
+    expect(saved.storageVersion).toBe(2);
     expect(saved.data).toHaveLength(2);
     expect(saved.sortColumn).toBe("name");
   });
@@ -232,7 +226,6 @@ test.describe("persistence and upgrade", () => {
 
 test.describe("v1.4.0 features", () => {
   test("per-column range filter narrows rows and shows a badge", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason);
     await loadFixture(page, peopleCsv);
     await page.locator('button[aria-label="Filter column age"]').click();
     const dialog = page.getByRole("dialog");
@@ -253,7 +246,6 @@ test.describe("v1.4.0 features", () => {
   });
 
   test("empty filter finds blank cells", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason);
     await loadFixture(page, peopleCsv);
     await page.locator('button[aria-label="Filter column note"]').click();
     const dialog = page.getByRole("dialog");
@@ -265,7 +257,6 @@ test.describe("v1.4.0 features", () => {
   });
 
   test("column summary shows stats for numeric columns", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason);
     await loadFixture(page, peopleCsv);
     await page.getByRole("button", { name: /Summary/ }).click();
     const dialog = page.getByRole("dialog");
@@ -279,7 +270,6 @@ test.describe("v1.4.0 features", () => {
   });
 
   test("dedupe removes duplicate rows with a preview count", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason);
     await loadFixture(page, dupesCsv);
     await expect(page.locator("table tbody tr")).toHaveCount(6);
     await page.getByRole("button", { name: /Dedupe/ }).click();
@@ -293,7 +283,6 @@ test.describe("v1.4.0 features", () => {
 
 test.describe("accessibility and mobile", () => {
   test("axe WCAG 2.1 AA on the empty state and the table, both themes", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason); // live v1.3.2 has known axe findings fixed in 1.4.0
     await page.goto("/");
     let results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -316,7 +305,6 @@ test.describe("accessibility and mobile", () => {
   });
 
   test("390 px: controls stay inside the viewport and are hit-testable", async ({ page }) => {
-    test.skip(LIVE, ONLY_ON_140.reason); // the Filters/Summary/Dedupe buttons exist from v1.4.0
     await page.setViewportSize({ width: 390, height: 844 });
     await loadExample(page);
     // Dismiss toasts so they cannot cover the action bar in the hit-tests.

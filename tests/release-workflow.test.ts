@@ -92,9 +92,32 @@ describe("release workflow contract", () => {
     expect(release).toContain("actions/attest@");
     expect(release).toContain("gh release create");
     expect(release).toContain("--verify-tag");
-    expect(release).toContain('--title "${RELEASE_TAG} — ${release_summary}"');
+    expect(release).toContain('--title "${RELEASE_TAG} — ${RELEASE_SUMMARY}"');
+    // The summary must really reach the publish step (a GITHUB_ENV name that
+    // differs from the one read leaves the title as "vX.Y.Z — ").
+    expect(release).toContain('echo "RELEASE_SUMMARY=${summary}" >> "$GITHUB_ENV"');
+    expect(release.indexOf("RELEASE_SUMMARY=")).toBeLessThan(release.indexOf("npm run build"));
     expect(release).toContain("--notes-file release-notes.md");
     expect(release).toMatch(/awk[\s\S]*heading="## \[\$version\]"[\s\S]*CHANGELOG\.md/);
+  });
+
+  it("installs without lifecycle scripts in the job that holds write scopes", () => {
+    expect(release).toContain("npm ci --no-audit --no-fund --ignore-scripts");
+    expect(release).not.toMatch(/run: npm ci\s*$/m);
+  });
+
+  it("has a short title summary for the current package.json version", () => {
+    const changelog = readFileSync(path.resolve(import.meta.dirname, "..", "CHANGELOG.md"), "utf8");
+    const { version } = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, "..", "package.json"), "utf8"),
+    ) as { version: string };
+    const lines = changelog.split("\n");
+    const start = lines.findIndex((l) => l.startsWith(`## [${version}]`));
+    expect(start, `CHANGELOG has no ## [${version}] section`).toBeGreaterThanOrEqual(0);
+    const first = lines.slice(start + 1).find((l) => l.trim() !== "") ?? "";
+    expect(first.startsWith("## ")).toBe(false);
+    expect(first.replace(/\.$/, "").length).toBeGreaterThan(0);
+    expect(first.replace(/\.$/, "").length).toBeLessThanOrEqual(72);
   });
 
   it("never widens the gate to ignore failures", () => {
@@ -120,6 +143,7 @@ describe("ci.yml contract", () => {
     expect(dryRun).toContain('tar -czf "release/tabletamer-${RELEASE_TAG}.tar.gz" dist');
     expect(dryRun).toContain("--sbom-format=cyclonedx");
     expect(dryRun).toContain("sha256sum -c SHA256SUMS");
+    expect(dryRun).toContain("Release notes and title from CHANGELOG");
     expect(dryRun).not.toContain("gh release create");
     expect(dryRun).not.toMatch(/contents: write/);
   });

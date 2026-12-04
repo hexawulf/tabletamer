@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.0] - 2026-12-04
 
+Column filters, column summary, duplicate removal; verifiable releases.
+
 Tier S+ release: product depth, a published security audit, a tag-driven
 release workflow with verifiable artifacts, a full E2E suite, and a
 high-severity audit gate in CI.

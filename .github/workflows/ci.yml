@@ -141,7 +141,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Audit (fail on high, full graph)
         run: npm audit --audit-level=high
@@ -157,6 +157,25 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Same check as release.yml, for the version in package.json.
+      - name: Release notes and title from CHANGELOG
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          summary="$(awk 'NF { print; exit }' release-notes.md)"
+          summary="${summary%.}"
+          if [ -z "$summary" ] || [ "${#summary}" -gt 72 ]; then
+            echo "ERROR: the first line of CHANGELOG [$version] is the release title summary; it must be 1-72 chars" >&2
+            exit 1
+          fi
+          echo "release title: v${version} — ${summary}"
 
       - name: Dry-run the release asset steps
         env:
