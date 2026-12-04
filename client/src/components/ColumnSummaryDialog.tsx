@@ -8,16 +8,61 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useTableContext } from "@/context/TableContext";
-import { computeAllColumnStats } from "@/lib/columnStats";
+import { computeAllColumnStats, type ColumnStats } from "@/lib/columnStats";
 
 interface ColumnSummaryDialogProps {
   onClose: () => void;
+}
+
+const statCell = "px-2 py-1.5 font-mono text-xs break-all";
+
+/** One column's stats as a wrapping card, used below the sm breakpoint. */
+function SummaryCard({ s }: { s: ColumnStats }) {
+  const rows: [string, string][] = [
+    ["Type", s.type],
+    ["Filled", String(s.count)],
+    ["Empty", String(s.empty)],
+    ["Distinct", String(s.distinct)],
+    ["Min", s.min ?? "—"],
+    ["Max", s.max ?? "—"],
+    ["Mean", s.mean ?? "—"],
+    ["Median", s.median ?? "—"],
+    [
+      "Top values",
+      s.top.length === 0 ? "—" : s.top.map((t) => `${t.value} (${t.count})`).join(", "),
+    ],
+  ];
+  return (
+    <div className="rounded-md border border-border p-2 text-sm">
+      <div className="font-medium truncate" title={s.column}>
+        {s.column}
+      </div>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd
+              className={
+                k === "Type" || k === "Filled" || k === "Empty" || k === "Distinct"
+                  ? "text-right"
+                  : "font-mono break-all"
+              }
+            >
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 /**
  * Column summary panel (v1.4.0): type, count, empty, distinct and
  * min/max/mean/median per column, plus the most frequent values.
  * Computed from the full loaded data (not just the filtered view).
+ * v1.5.0: below the sm breakpoint the table becomes wrapping cards, so at
+ * 390 px nothing scrolls sideways (dialog scrollWidth <= clientWidth).
  */
 export function ColumnSummaryDialog({ onClose }: ColumnSummaryDialogProps) {
   const { data, columns, columnTypes } = useTableContext();
@@ -33,7 +78,15 @@ export function ColumnSummaryDialog({ onClose }: ColumnSummaryDialogProps) {
         <DialogHeader>
           <DialogTitle>Column summary</DialogTitle>
         </DialogHeader>
-        <div className="overflow-x-auto">
+        {/* Small screens: wrapping cards — no horizontal scroll. */}
+        <div className="sm:hidden space-y-2">
+          {stats.map((s) => (
+            <SummaryCard key={s.column} s={s} />
+          ))}
+        </div>
+        {/* sm and up: the table, horizontally scrollable only when the
+            viewport is wide enough to need it. */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="min-w-full divide-y divide-border text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
@@ -59,11 +112,11 @@ export function ColumnSummaryDialog({ onClose }: ColumnSummaryDialogProps) {
                   <td className="px-2 py-1.5 text-right">{s.count}</td>
                   <td className="px-2 py-1.5 text-right">{s.empty}</td>
                   <td className="px-2 py-1.5 text-right">{s.distinct}</td>
-                  <td className="px-2 py-1.5 font-mono text-xs">{s.min ?? "—"}</td>
-                  <td className="px-2 py-1.5 font-mono text-xs">{s.max ?? "—"}</td>
-                  <td className="px-2 py-1.5 font-mono text-xs">{s.mean ?? "—"}</td>
-                  <td className="px-2 py-1.5 font-mono text-xs">{s.median ?? "—"}</td>
-                  <td className="px-2 py-1.5 text-xs text-muted-foreground">
+                  <td className={statCell}>{s.min ?? "—"}</td>
+                  <td className={statCell}>{s.max ?? "—"}</td>
+                  <td className={statCell}>{s.mean ?? "—"}</td>
+                  <td className={statCell}>{s.median ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-xs text-muted-foreground break-all">
                     {s.top.length === 0
                       ? "—"
                       : s.top.map((t) => `${t.value} (${t.count})`).join(", ")}

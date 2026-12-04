@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   vitest 5 requires @types/node ^22/^24 (our pinned ^20 conflicts) — both would
   need a major outside the allowed set.
 
+=======
+
 ### Fixed
 
 - **390 px column-summary dialog:** below the `sm` breakpoint the summary now
