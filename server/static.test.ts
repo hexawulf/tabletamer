@@ -8,7 +8,7 @@ import request from "supertest";
 import fs from "fs";
 import path from "path";
 import { createApp } from "./index";
-import { serveStatic } from "./vite";
+import { serveStatic } from "./static";
 
 const distPublic = path.resolve(import.meta.dirname, "public");
 const repoPublic = path.resolve(import.meta.dirname, "..", "public");

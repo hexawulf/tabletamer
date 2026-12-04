@@ -111,8 +111,16 @@ Production build:
 
 ```bash
 npm run build      # client → dist/public, server → dist/index.js
+npm ci --omit=dev --ignore-scripts   # production deps only: dist/index.js has no dev import
 npm start          # NODE_ENV=production node dist/index.js
 ```
+
+The server bundle never statically imports Vite or the Tailwind plugins (the dev
+middleware loads them with a runtime `import("vite")` only in development), so a
+lean `npm ci --omit=dev` install is enough in production.
+`tests/prod-bundle.test.ts` pins the bundle shape and CI runs
+`scripts/prod-install-smoke.sh` (job "Production install smoke (npm ci --omit=dev)")
+to prove the lean install serves the app.
 
 ## Scripts
 
@@ -150,7 +158,7 @@ client/              React app (Vite)
   src/context/       TableContext: loading, sorting, filtering, editing, export, persistence
   src/components/    TableView, FileUpload, CellEditor, ColumnManager, About, shortcuts
   src/lib/           Column type detection and sort comparators, with unit tests
-server/              Express server: static files, cache headers, /api JSON 404
+server/              Express server: static files, cache headers, /api JSON 404 (server/static.ts; server/viteDev.ts is dev-only)
 public/              Favicons and web manifest
 screenshots/         Images used in this README
 ecosystem.config.cjs pm2 process definition
@@ -162,7 +170,7 @@ TableTamer runs under pm2 behind nginx with TLS.
 
 ```bash
 git pull --ff-only origin main
-npm ci
+npm ci --omit=dev --ignore-scripts   # lean install: dist/index.js needs no dev deps
 npm run build
 pm2 restart tabletamer      # use pm2 start ecosystem.config.cjs the first time
 ```

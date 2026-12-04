@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Lean production install:** `server/vite.ts` is split into `server/static.ts`
+  (log + static serving, no Vite reference) and `server/viteDev.ts` (dev-only
+  middleware that reaches Vite via a runtime `import("vite")` and loads
+  `vite.config.ts` through vite's own `loadConfigFromFile`). The bundled
+  `dist/index.js` therefore has no static top-level import of `vite`,
+  `@vitejs/*` or `tailwindcss`, and production now needs only
+  `npm ci --omit=dev --ignore-scripts`. Pinned by `tests/prod-bundle.test.ts`
+  and a new CI job "Production install smoke (npm ci --omit=dev)" running
+  `scripts/prod-install-smoke.sh`.
+
 ## [1.4.0] - 2026-12-04
 
 Column filters, column summary, duplicate removal; verifiable releases.

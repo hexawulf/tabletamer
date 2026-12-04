@@ -2,7 +2,9 @@ import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import helmet from "helmet";
 import { registerRoutes } from "./routes";
-import { setupVite, serveStatic, log } from "./vite";
+// static.ts has no vite reference, so it is safe to import statically:
+// production runs with `npm ci --omit=dev` and only this module.
+import { serveStatic, log } from "./static";
 import logger from "./src/logger";
 
 logger.info("✅ Winston logger initialized – startup check");
@@ -65,8 +67,12 @@ export async function buildServer() {
   app.use(errorHandler);
 
   // Only set up Vite in development, and after the API 404 so the catch-all
-  // SPA route does not shadow it.
+  // SPA route does not shadow it. The dev module is imported dynamically and
+  // reaches vite only via its own `await import("vite")`, so the bundled
+  // dist/index.js keeps no static top-level import of a dev dependency
+  // (tests/prod-bundle.test.ts pins that).
   if (app.get("env") === "development") {
+    const { setupVite } = await import("./viteDev");
     await setupVite(app, server);
   } else {
     serveStatic(app);
