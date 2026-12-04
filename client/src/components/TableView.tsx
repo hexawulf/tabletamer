@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import {
   Search,
   Rows3,
@@ -68,6 +69,15 @@ export function TableView() {
   const [filterColumn, setFilterColumn] = useState<string | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [showDedupe, setShowDedupe] = useState(false);
+
+  // The search input commits debounced (150 ms) so typing in a 100k-row table
+  // does not re-filter on every keystroke; external changes (Esc, Clear
+  // filters) still sync the input immediately.
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+  const debouncedSearch = useDebouncedCallback((q: string) => updateSearch(q), 150);
   const [isResizing, setIsResizing] = useState(false);
   const [resizingColumn, setResizingColumn] = useState<number | null>(null);
   const [columnWidths, setColumnWidths] = useState<Record<number, number>>({});
@@ -160,8 +170,11 @@ export function TableView() {
               type="text"
               placeholder="Search data..."
               className="pl-9 h-9 bg-background"
-              value={searchQuery}
-              onChange={(e) => updateSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                debouncedSearch(e.target.value);
+              }}
             />
           </div>
 

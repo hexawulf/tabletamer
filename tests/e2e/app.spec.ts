@@ -171,6 +171,8 @@ test.describe("export", () => {
   test("JSON export is valid JSON of the filtered view", async ({ page }) => {
     await loadFixture(page, peopleCsv);
     await page.getByPlaceholder("Search data...").fill("paris");
+    // The search box commits debounced (150 ms); wait for the filter to apply.
+    await expect(page.locator("table tbody tr")).toHaveCount(2);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: /Export/ }).click();
     await page.getByRole("menuitem", { name: "Export as JSON" }).click();
@@ -352,6 +354,13 @@ test.describe("accessibility and mobile", () => {
     // (scrollable dialog content) and is the hit target after scrolling.
     await page.locator('button[aria-label^="Filter column "]').first().click();
     const dialog = page.getByRole("dialog");
+    // Wait out the Radix enter animation (scale/translate) before measuring.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[role="dialog"]');
+      if (!el) return false;
+      const t = getComputedStyle(el).transform;
+      return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
+    });
     const dialogBox = await dialog.boundingBox();
     expect(dialogBox).not.toBeNull();
     expect(
