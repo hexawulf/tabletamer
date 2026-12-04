@@ -13,11 +13,18 @@
 
 **Live:** [tabletamer.piapps.dev](https://tabletamer.piapps.dev)
 
+## Try it
+
+No account, no upload — open [tabletamer.piapps.dev](https://tabletamer.piapps.dev)
+and either drag a `.csv` onto the drop zone or click **Try with example data**
+(150 rows). Everything runs in your browser.
+
 ![TableTamer with the example data set, sorted by amount](screenshots/tabletamer.png)
 
 ## Contents
 
 - [Features](#features)
+- [Try it](#try-it)
 - [How your data is handled](#how-your-data-is-handled)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Quick start](#quick-start)
@@ -26,6 +33,7 @@
 - [Project layout](#project-layout)
 - [Deployment](#deployment)
 - [Tech stack](#tech-stack)
+- [Releases and verification](#releases-and-verification)
 - [Version history](#version-history)
 - [Contributing](#contributing)
 - [License](#license)
@@ -40,7 +48,9 @@
 
 **Explore**
 
-- Search across all columns.
+- Search across all columns (debounced while you type).
+- Filter any column: contains / equals, numeric or date ranges, empty or non-empty — combined with the search.
+- Open the **Summary** dialog for per-column type, count, empty, distinct, min/max/mean/median and top values.
 - Click a column header to sort. Sorting knows numbers, money values and dates, is stable, and always puts empty cells last. Dates with slashes are read day-first.
 - Drag a header edge to resize a column.
 - Show or hide columns in the **Columns** dialog.
@@ -48,6 +58,7 @@
 
 **Edit**
 
+- Remove duplicate rows (by all or chosen columns, with a preview count) via **Dedupe**.
 - Click a cell to edit it. An edited cell keeps its place until you sort again.
 - Apply a text transform before you save: UPPERCASE, lowercase, Title Case, or clear.
 
@@ -173,6 +184,22 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/healthz   # 200
 ```
 
 `pm2 status` alone is not enough: in v1.1.0 the process showed `online` but never opened the port.
+
+## Releases and verification
+
+Releases are created by the tag-driven
+[`.github/workflows/release.yml`](.github/workflows/release.yml) on `v*` tags
+— never by hand. Every release publishes a `dist/` tarball, a CycloneDX SBOM
+and a `SHA256SUMS` file, all attested with GitHub artifact attestation, after
+a gate (full `npm audit --audit-level=high`, lint, type check, unit tests,
+build, E2E on the production build, tag == `package.json` version) has passed.
+
+Verify a release locally:
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify tabletamer-vX.Y.Z.tar.gz --repo hexawulf/tabletamer
+```
 
 ## Tech stack
 

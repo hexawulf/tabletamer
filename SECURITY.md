@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.3.x   | :white_check_mark: |
-| < 1.3   | :x:                |
+| 1.4.x   | :white_check_mark: |
+| < 1.4   | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -14,8 +14,9 @@ example CSV formula injection in exports, XSS through cell content, CSP or
 header regressions).
 
 Report it privately through GitHub Security Advisories
-(**Security → Advisories → Report a vulnerability**) or by email to
-`dev@0xwulf.dev`. Include:
+(**Security → Advisories → Report a vulnerability** — private vulnerability
+reporting is enabled on this repository) or by email to `dev@0xwulf.dev`.
+Include:
 
 - A description of the problem and its impact
 - Steps to reproduce, a sample CSV or a proof of concept
@@ -36,6 +37,12 @@ You can expect an acknowledgement within 72 hours.
   production build in CI.
 - **Safe export:** cells starting with `= + - @` are escaped on CSV export.
 - **Supply chain:** GitHub Actions are pinned to commit SHAs and kept current
-  by Dependabot; `npm audit` runs in CI.
+  by Dependabot; `npm audit --audit-level=high` runs in CI over the full
+  dependency graph, and the release workflow re-runs the whole gate before
+  publishing. Audit notes: [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
-See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for the audit notes.
+The latest published audit is
+[docs/security/SECURITY_AUDIT_2026-12-04.md](docs/security/SECURITY_AUDIT_2026-12-04.md)
+(0 Critical, 0 High, 0 open Medium). CI fails on any `high` or `critical`
+`npm audit` finding over the full dependency graph, and the tag-driven release
+workflow re-runs the whole gate before anything is published.
