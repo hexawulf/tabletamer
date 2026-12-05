@@ -12,12 +12,14 @@ Lean production installs, money columns and React 19.
 ### Added
 
 - **Money (currency) columns:** a column whose filled cells all parse as money
-  with one shared marker (leading/trailing `$` `€` `£` `¥`, or an ISO code like
-  `USD 12.50`; `,` thousands, `.` decimals; negatives `-$5.00` / `($5.00)`) is
+  with one shared marker (leading/trailing `$` `€` `£` `¥`, or an upper-case
+  ISO 4217 code like `USD 12.50`; `,` thousands, `.` decimals; negatives
+  `-$5.00` / `($5.00)`, and a bare `(5.00)` joins the column's currency) is
   typed `currency`. One parser (`parseMoneyValue`) drives detection, numeric
   sort, the summary (min/max/mean/median formatted with the column's symbol and
   2 decimals) and the number-range filter. Mixed currencies, European
-  `1.234,56`, phone numbers and IPs stay `string` and are never misparsed;
+  `1.234,56`, phone numbers, IPs and label columns such as `Day 1` or `(1)`
+  footnotes stay `string` and are never misparsed;
   plain numbers are unchanged (still integer/decimal). The localStorage shape
   is unchanged (types are re-detected on restore), so no migration is needed.
 

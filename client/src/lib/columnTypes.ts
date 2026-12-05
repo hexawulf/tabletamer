@@ -27,7 +27,22 @@ const BOOLEANS = new Set(["true", "false", "yes", "no"]);
 // misparsed, it just is not money. Plain numbers without any currency
 // marker are NOT money (they stay integer/decimal).
 const MONEY_SYMBOLS = new Set(["$", "€", "£", "¥"]);
-const ISO_CODE = /^[A-Z]{3}$/;
+// ISO 4217 codes, upper case only, so label columns like "Day 1", "Row 10"
+// or "cup 3" never read as money. Intl knows the real code list; the
+// fallback covers runtimes without Intl.supportedValuesOf.
+const ISO_CODES: ReadonlySet<string> | null = (() => {
+  try {
+    const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };
+    return intl.supportedValuesOf ? new Set(intl.supportedValuesOf("currency")) : null;
+  } catch {
+    return null;
+  }
+})();
+const FALLBACK_ISO = new Set(["USD", "EUR", "GBP", "JPY", "CNY", "TWD", "CHF", "CAD", "AUD"]);
+const isIsoCode = (c: string) => (ISO_CODES ?? FALLBACK_ISO).has(c);
+// A money value without any marker is only accepted in the accounting form
+// "(5.00)" with exactly two decimals; "(1)" footnotes and "-5" are not money.
+const BARE_ACCOUNTING = /^\d{1,3}(?:,\d{3})*\.\d{2}$|^\d+\.\d{2}$/;
 // Digits with optional "," thousands groups and optional "." decimals.
 const MONEY_NUMBER = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^\d+(?:\.\d+)?$/;
 
@@ -71,16 +86,16 @@ function parseMoney(value: unknown): ParsedMoney | null {
     symbolAfter = true;
     s = s.slice(0, -1).trim();
   } else {
-    const code = /^([A-Za-z]{3})\s+(.+)$/.exec(s);
-    if (code && ISO_CODE.test(code[1].toUpperCase())) {
-      currency = code[1].toUpperCase();
+    const code = /^([A-Z]{3})\s+(.+)$/.exec(s);
+    if (code && isIsoCode(code[1])) {
+      currency = code[1];
       s = code[2].trim();
     }
   }
   if (currency === null) {
-    // A bare accounting negative "(5.00)" is still money, but carries no
-    // currency marker, so it never mixes with symbol/code columns.
-    if (!negative) return null;
+    // A bare accounting negative "(5.00)" is money without a marker ("").
+    // It may join a column of one marked currency (see detectColumnType).
+    if (!paren || sign || !BARE_ACCOUNTING.test(s)) return null;
     currency = "";
   }
   if (!MONEY_NUMBER.test(s)) return null;
@@ -103,11 +118,15 @@ export function moneyCurrencyOf(value: unknown): string | null {
 export function moneyFormatOf(
   values: unknown[],
 ): { currency: string; symbolAfter: boolean } | null {
+  let bare: { currency: string; symbolAfter: boolean } | null = null;
   for (const v of values) {
     const p = parseMoney(v);
-    if (p) return { currency: p.currency, symbolAfter: p.symbolAfter };
+    if (!p) continue;
+    // Prefer a marked value: a leading "(5.00)" must not hide the column's "$".
+    if (p.currency !== "") return { currency: p.currency, symbolAfter: p.symbolAfter };
+    bare ??= { currency: "", symbolAfter: false };
   }
-  return null;
+  return bare;
 }
 
 /** Format a number as money with the column's symbol and 2 decimals ("-$5.00"). */
@@ -161,8 +180,10 @@ export function detectColumnType(values: unknown[]): ColumnType {
   // never reach this branch, so integer/decimal detection is unchanged.
   const parsedMoney = nonBlank.map((v) => parseMoney(v));
   if (parsedMoney.every((p) => p !== null)) {
+    // Unmarked "(5.00)" values ("") are compatible with the one marker.
     const currencies = new Set(parsedMoney.map((p) => (p as ParsedMoney).currency));
-    if (currencies.size === 1) return "currency";
+    currencies.delete("");
+    if (currencies.size <= 1) return "currency";
   }
 
   const allDates = nonBlank.every((v) => parseDateValue(v) !== null);

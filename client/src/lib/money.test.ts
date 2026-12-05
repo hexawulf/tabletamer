@@ -30,7 +30,6 @@ const ACCEPT: [string, number][] = [
   ["5.00€", 5],
   ["12.50 $", 12.5],
   ["USD 12.50", 12.5],
-  ["eur 7.25", 7.25],
   ["$ 42", 42],
   ["$42", 42],
   ["$-5.00", -5],
@@ -125,6 +124,32 @@ describe("currency detection", () => {
     expect(moneyCurrencyOf("USD 5.00")).toBe("USD");
     expect(moneyCurrencyOf("(5.00)")).toBe("");
     expect(moneyCurrencyOf("abc")).toBeNull();
+  });
+});
+
+describe("currency detection: no false positives (audit 2026-12-05)", () => {
+  it("label + number columns are not money", () => {
+    expect(detectColumnType(["Day 1", "Day 2", "Day 3"])).toBe("string");
+    expect(detectColumnType(["Row 10", "Row 11"])).toBe("string");
+    expect(detectColumnType(["abc 5", "abc 6"])).toBe("string");
+    expect(detectColumnType(["cup 3", "top 5"])).toBe("string");
+    expect(parseMoneyValue("eur 7.25")).toBeNull(); // ISO codes are upper case only
+    expect(parseMoneyValue("XYZ 5")).toBeNull(); // not an ISO 4217 code
+  });
+
+  it("footnote markers and plain negatives are not money", () => {
+    expect(detectColumnType(["(1)", "(2)", "(3)"])).toBe("string");
+    expect(parseMoneyValue("-5")).toBeNull();
+    expect(parseMoneyValue("(5)")).toBeNull();
+    expect(detectColumnType(["-5", "(3.00)"])).toBe("string");
+  });
+
+  it("a bare accounting negative joins a single-currency column", () => {
+    expect(detectColumnType(["$718.61", "$1,200.00", "-$5.00", "(5.00)"])).toBe("currency");
+    const stats = computeColumnStats(col(["(5.00)", "$10.00"]), "c", "currency");
+    expect(stats.min).toBe("-$5.00");
+    expect(stats.max).toBe("$10.00");
+    expect(detectColumnType(["$5.00", "€5.00", "(5.00)"])).toBe("string");
   });
 });
 
