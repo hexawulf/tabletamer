@@ -4,10 +4,11 @@ import path from "path";
 import fs from "fs";
 
 // App version for the UI (footer, About), read from package.json at build time.
-// server/vite.ts imports this file, so esbuild also bundles it into
-// dist/index.js, where import.meta.dirname is dist/ and there is no
-// package.json. The production server never uses `define`, so fall back
-// instead of crashing at start-up.
+// The dev server (server/viteDev.ts) loads this file at runtime through vite's
+// own loadConfigFromFile, so the production bundle dist/index.js never
+// statically imports it (production installs with `npm ci --omit=dev`).
+// The `define` fallback below still guards any path where package.json is
+// not next to the module (e.g. an accidental static import from dist/).
 function appVersion(): string {
   const pkgPath = path.resolve(import.meta.dirname, "package.json");
   if (!fs.existsSync(pkgPath)) return "0.0.0";

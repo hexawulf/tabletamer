@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-05
+
+Lean production installs, money columns and React 19.
+
+### Added
+
+- **Money (currency) columns:** a column whose filled cells all parse as money
+  with one shared marker (leading/trailing `$` `€` `£` `¥`, or an upper-case
+  ISO 4217 code like `USD 12.50`; `,` thousands, `.` decimals; negatives
+  `-$5.00` / `($5.00)`, and a bare `(5.00)` joins the column's currency) is
+  typed `currency`. One parser (`parseMoneyValue`) drives detection, numeric
+  sort, the summary (min/max/mean/median formatted with the column's symbol and
+  2 decimals) and the number-range filter. Mixed currencies, European
+  `1.234,56`, phone numbers, IPs and label columns such as `Day 1` or `(1)`
+  footnotes stay `string` and are never misparsed;
+  plain numbers are unchanged (still integer/decimal). The localStorage shape
+  is unchanged (types are re-detected on restore), so no migration is needed.
+
+### Changed
+
+- **Lean production install:** `server/vite.ts` is split into `server/static.ts`
+  (log + static serving, no Vite reference) and `server/viteDev.ts` (dev-only
+  middleware that reaches Vite via a runtime `import("vite")` and loads
+  `vite.config.ts` through vite's own `loadConfigFromFile`). The bundled
+  `dist/index.js` therefore has no static top-level import of `vite`,
+  `@vitejs/*` or `tailwindcss`, and production now needs only
+  `npm ci --omit=dev --ignore-scripts`. Pinned by `tests/prod-bundle.test.ts`
+  and a new CI job "Production install smoke (npm ci --omit=dev)" running
+  `scripts/prod-install-smoke.sh`.
+- **React 19:** react, react-dom, @types/react and @types/react-dom move to 19
+  together (Dependabot PR #33). All current majors of wouter, the Radix
+  primitives, lucide-react and @testing-library/react already peer-accept
+  React 19, so no other major moved; no removed React API was in use.
+- Dependency updates: tailwind-merge 3.7.2 (#30), lint-staged 17.6.3 (#32).
+  eslint 10 (#31) and vitest 5 (#34) are NOT taken: eslint 10 peer-conflicts
+  with eslint-plugin-react-hooks 5.2.0 (its major is ignored by design) and
+  vitest 5 requires @types/node ^22/^24 (our pinned ^20 conflicts) — both would
+  need a major outside the allowed set.
+- **README** rewritten: shorter, feature grid, light-mode screenshots of 1.5.0
+  (desktop table, summary, money range filter, phone), and a deploy block that
+  builds before the lean `--omit=dev` install.
+
+### Fixed
+
+- **Column summary at 390 px:** below the `sm` breakpoint the summary renders
+  as wrapping cards instead of a sideways-scrolling table; dialog and page have
+  `scrollWidth <= clientWidth` in both themes (geometry E2E).
+- **Column summary at desktop width:** the Top values column no longer
+  collapses to one character with vertically stacked text. The dialog widens
+  at `lg`, stat values stay on one line and top values are listed one per line
+  (truncated, full text on hover); new geometry E2E at 1440 px, both themes.
+
+### Notes
+
+- React 19 grows the react-vendor chunk from 45.8 kB to 69.1 kB gzip (total
+  client ~140 kB → ~165 kB gzip); app code grew under 1 kB.
+
 ## [1.4.0] - 2026-12-04
 
 Column filters, column summary, duplicate removal; verifiable releases.
