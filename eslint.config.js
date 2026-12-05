@@ -29,7 +29,10 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // react-hooks 7 folds the React Compiler rules into "recommended". Keep the
+      // two rules v5's preset enforced; adopting the compiler rules is its own change.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",
