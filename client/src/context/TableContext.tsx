@@ -779,7 +779,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
    * @param type The type of transformation to apply
    */
   const transformCellValue = (type: "upper" | "lower" | "title" | "clear", value: string) => {
-    let newValue = value;
+    let newValue: string;
 
     switch (type) {
       case "upper":
