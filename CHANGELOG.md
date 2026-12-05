@@ -43,27 +43,24 @@ Lean production installs, money columns and React 19.
   with eslint-plugin-react-hooks 5.2.0 (its major is ignored by design) and
   vitest 5 requires @types/node ^22/^24 (our pinned ^20 conflicts) — both would
   need a major outside the allowed set.
-
-=======
+- **README** rewritten: shorter, feature grid, light-mode screenshots of 1.5.0
+  (desktop table, summary, money range filter, phone), and a deploy block that
+  builds before the lean `--omit=dev` install.
 
 ### Fixed
 
-- **390 px column-summary dialog:** below the `sm` breakpoint the summary now
-  renders as wrapping cards instead of a sideways-scrolling table — the dialog
-  and the page have `scrollWidth <= clientWidth` at 390 px in both themes
-  (geometry E2E), and long values wrap instead of overflowing.
-  \=======
+- **Column summary at 390 px:** below the `sm` breakpoint the summary renders
+  as wrapping cards instead of a sideways-scrolling table; dialog and page have
+  `scrollWidth <= clientWidth` in both themes (geometry E2E).
+- **Column summary at desktop width:** the Top values column no longer
+  collapses to one character with vertically stacked text. The dialog widens
+  at `lg`, stat values stay on one line and top values are listed one per line
+  (truncated, full text on hover); new geometry E2E at 1440 px, both themes.
 
-### Changed
+### Notes
 
-together. All current majors of wouter, the Radix primitives, lucide-react
-and @testing-library/react already peer-accept React 19, so no other major
-moved. No removed API was in use (no ReactDOM.render/string refs/propTypes on
-function components/useRef() without an argument). Lint, tsc, 100 unit tests,
-the full E2E suite incl. axe in both themes, and before/after screenshots of
-every screen and dialog (1440 px and 390 px, light and dark) are identical;
-the react-vendor chunk grows from 45.8 kB to 69.1 kB gzip (React 19's
-react-dom production bundle), total client gzip ~140 kB -> ~165 kB.
+- React 19 grows the react-vendor chunk from 45.8 kB to 69.1 kB gzip (total
+  client ~140 kB → ~165 kB gzip); app code grew under 1 kB.
 
 ## [1.4.0] - 2026-12-04
 
