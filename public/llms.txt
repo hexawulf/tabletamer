@@ -1,0 +1,18 @@
+# TableTamer
+
+> TableTamer is a CSV tool that runs in your browser: drop in a CSV, then search, sort, filter, summarise, clean and export it as CSV or JSON. Money columns such as $1,200.00 or 5.00€ sort and sum correctly.
+
+No account, no upload and no database: your data stays on your device. Click Try with example data to start without a file.
+
+## Docs
+- [Home](https://tabletamer.piapps.dev/): open the app, no sign-in
+
+## Source
+- [tabletamer on GitHub](https://github.com/hexawulf/tabletamer): source code and releases (MIT)
+- [README](https://github.com/hexawulf/tabletamer#readme): features, install and configuration
+- [Changelog](https://github.com/hexawulf/tabletamer/blob/main/CHANGELOG.md): release history
+- [Security policy](https://github.com/hexawulf/tabletamer/blob/main/SECURITY.md): how to report a vulnerability
+- [Security audit](https://github.com/hexawulf/tabletamer/blob/main/docs/security/SECURITY_AUDIT_2026-12-04.md): latest published audit and its fixes
+
+## Optional
+- [0xwulf.dev](https://0xwulf.dev/): the author, 0xWulf, and other projects
