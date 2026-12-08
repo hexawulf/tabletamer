@@ -1,6 +1,6 @@
 // @vitest-environment node
 // TT-09: server behaviour — /api/* JSON 404, asset cache headers, missing asset
-// 404, HTML no-cache, and static /robots.txt + /sitemap.xml (not the SPA shell).
+// 404, HTML no-cache, and static /robots.txt + /sitemap.xml + /llms.txt (not the SPA shell).
 // Uses a fixture under server/public so it does not need a build. In production
 // esbuild runs from dist/, where the same path is dist/public.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ const distPublic = path.resolve(import.meta.dirname, "public");
 const repoPublic = path.resolve(import.meta.dirname, "..", "public");
 const assetsDir = path.join(distPublic, "assets");
 const FIXTURE_ASSET = "app-fixture.js";
-const CRAWL_FILES = ["robots.txt", "sitemap.xml"] as const;
+const CRAWL_FILES = ["robots.txt", "sitemap.xml", "llms.txt"] as const;
 let createdPublic = false;
 let createdAssets = false;
 let createdIndex = false;
@@ -109,6 +109,16 @@ describe("TT-09: server", () => {
     expect(res.text).toBe(fs.readFileSync(path.join(repoPublic, "robots.txt"), "utf-8"));
     expect(res.text).toContain("Allow: /");
     expect(res.text).toContain("Sitemap: https://tabletamer.piapps.dev/sitemap.xml");
+    expect(res.text).not.toMatch(/<html/i);
+  });
+
+  it("GET /llms.txt is the static summary for AI agents, not the SPA shell", async () => {
+    const res = await request(built).get("/llms.txt");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/plain/);
+    expect(res.text).toBe(fs.readFileSync(path.join(repoPublic, "llms.txt"), "utf-8"));
+    expect(res.text.startsWith("# TableTamer\n\n> ")).toBe(true);
+    expect(res.text).not.toMatch(/\]\((?!https:\/\/)/);
     expect(res.text).not.toMatch(/<html/i);
   });
 
