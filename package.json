@@ -54,7 +54,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.11",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
